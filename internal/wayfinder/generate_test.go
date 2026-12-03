@@ -1,8 +1,8 @@
 package wayfinder
 
 import (
-	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,70 +16,90 @@ import (
 	"go.laravel.com/internal/wayfinder/source"
 )
 
-// The fixture holds the route values that PHP Wayfinder's next branch
-// computes for its workbench, and the files it generates from them, with
-// and without form variants. Its barrels list entries by name. It holds no
-// types, so types.d.ts, which only lists the handlers' requests here, is
-// left out.
+// phpRoutes are the route values PHP Wayfinder's next branch computes for
+// part of its workbench: a domain, optional, bound, and defaulted parameters,
+// one URI with several actions, one action behind two URIs, the QUERY verb,
+// nested names, and names JavaScript doesn't allow.
+var phpRoutes = []Route{
+	{Controller: "\\App\\Http\\Controllers\\DomainController", Namespace: "App.Http.Controllers.DomainController", Method: "defaultParametersDomain", Path: "/app/workbench/app/Http/Controllers/DomainController.php", URI: "//{defaultDomain}.au/default-parameters-domain/{param}", HasController: true, Line: 12, Verbs: verbs([]string{"get", "head"}), Parameters: []Parameter{{Name: "defaultDomain", Placeholder: "{defaultDomain}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}, {Name: "param", Placeholder: "{param}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\Closure", Method: "__invoke", Name: "home", Path: "/app/workbench/routes/web.php", URI: "/", Invokable: true, Line: 63, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\PostController", Namespace: "App.Http.Controllers.PostController", Method: "show", Name: "posts.show", Path: "/app/workbench/app/Http/Controllers/PostController.php", URI: "/posts/{post}", HasController: true, Line: 24, Verbs: verbs([]string{"get", "head"}), Parameters: []Parameter{{Name: "post", Placeholder: "{post}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\PostController", Namespace: "App.Http.Controllers.PostController", Method: "update", Name: "posts.update", Path: "/app/workbench/app/Http/Controllers/PostController.php", URI: "/posts/{post}", HasController: true, Line: 34, Verbs: verbs([]string{"patch"}), Parameters: []Parameter{{Name: "post", Placeholder: "{post}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\Closure", Method: "__invoke", Name: "invalid#js@name", Path: "/app/workbench/routes/web.php", URI: "/invalid-js-name", Invokable: true, Line: 67, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\OptionalController", Namespace: "App.Http.Controllers.OptionalController", Method: "manyOptional", Path: "/app/workbench/app/Http/Controllers/OptionalController.php", URI: "/many-optional/{one?}/{two?}/{three?}", HasController: true, Line: 12, Verbs: verbs([]string{"post"}), Parameters: []Parameter{{Name: "one", Placeholder: "{one?}", Optional: true, Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}, {Name: "two", Placeholder: "{two?}", Optional: true, Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}, {Name: "three", Placeholder: "{three?}", Optional: true, Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\ModelBindingController", Namespace: "App.Http.Controllers.ModelBindingController", Method: "show", Path: "/app/workbench/app/Http/Controllers/ModelBindingController.php", URI: "/users/{user}", HasController: true, Line: 9, Verbs: verbs([]string{"get", "head"}), Parameters: []Parameter{{Name: "user", Placeholder: "{user}", Key: "id", Types: []string{"number"}, KeyTypes: []string{"number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\ModelBindingController", Namespace: "App.Http.Controllers.ModelBindingController", Method: "nullableBinding", Path: "/app/workbench/app/Http/Controllers/ModelBindingController.php", URI: "/users/by-token/{user}", HasController: true, Line: 14, Verbs: verbs([]string{"get", "head"}), Parameters: []Parameter{{Name: "user", Placeholder: "{user}", Key: "remember_token", Types: []string{"string"}, KeyTypes: []string{"string | null"}, NullableKey: true}}},
+	{Controller: "\\App\\Http\\Controllers\\UrlDefaultsController", Namespace: "App.Http.Controllers.UrlDefaultsController", Method: "quotedDefaults", Path: "/app/workbench/app/Http/Controllers/UrlDefaultsController.php", URI: "/with-quoted-defaults/{quoted?}", HasController: true, Line: 17, Verbs: verbs([]string{"post"}), Parameters: []Parameter{{Name: "quoted", Placeholder: "{quoted?}", Optional: true, Default: new("say \"hi\" now"), Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\Nested\\NestedController", Namespace: "App.Http.Controllers.Nested.NestedController", Method: "nested", Path: "/app/workbench/app/Http/Controllers/Nested/NestedController.php", URI: "/nested/controller", HasController: true, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\Nested\\NestedController", Namespace: "App.Http.Controllers.Nested.NestedController", Method: "child", Name: "nested.child", Path: "/app/workbench/app/Http/Controllers/Nested/NestedController.php", URI: "/nested/controller/child", HasController: true, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\Nested\\NestedController", Namespace: "App.Http.Controllers.Nested.NestedController", Method: "grandchild", Name: "nested.child.grandchild", Path: "/app/workbench/app/Http/Controllers/Nested/NestedController.php", URI: "/nested/controller/child/grandchild", HasController: true, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\TwoRoutesSameActionController", Namespace: "App.Http.Controllers.TwoRoutesSameActionController", Method: "same", Path: "/app/workbench/app/Http/Controllers/TwoRoutesSameActionController.php", URI: "/two-routes-one-action-1", HasController: true, Line: 7, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\TwoRoutesSameActionController", Namespace: "App.Http.Controllers.TwoRoutesSameActionController", Method: "same", Path: "/app/workbench/app/Http/Controllers/TwoRoutesSameActionController.php", URI: "/two-routes-one-action-2", HasController: true, Line: 7, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\SharedUriController", Namespace: "App.Http.Controllers.SharedUriController", Method: "__invoke", Path: "/app/workbench/app/Http/Controllers/SharedUriController.php", URI: "/shared-uri/{name}", HasController: true, Invokable: true, Line: 7, Verbs: verbs([]string{"get", "head"}), Parameters: []Parameter{{Name: "name", Placeholder: "{name}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\SharedUriController", Namespace: "App.Http.Controllers.SharedUriController", Method: "__invoke", Path: "/app/workbench/app/Http/Controllers/SharedUriController.php", URI: "/shared-uri/{name}", HasController: true, Invokable: true, Line: 7, Verbs: verbs([]string{"post"}), Parameters: []Parameter{{Name: "name", Placeholder: "{name}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\SharedUriController", Namespace: "App.Http.Controllers.SharedUriController", Method: "__invoke", Path: "/app/workbench/app/Http/Controllers/SharedUriController.php", URI: "/shared-uri/{name}", HasController: true, Invokable: true, Line: 7, Verbs: verbs([]string{"put", "patch"}), Parameters: []Parameter{{Name: "name", Placeholder: "{name}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\SearchController", Namespace: "App.Http.Controllers.SearchController", Method: "show", Name: "search.show", Path: "/app/workbench/app/Http/Controllers/SearchController.php", URI: "/search/{type}", HasController: true, Line: 12, Verbs: verbs([]string{"get", "query", "head"}), Parameters: []Parameter{{Name: "type", Placeholder: "{type}", Types: []string{"string", "number"}, KeyTypes: []string{"string", "number"}}}},
+	{Controller: "\\App\\Http\\Controllers\\DisallowedMethodNameController", Namespace: "App.Http.Controllers.DisallowedMethodNameController", Method: "delete", Path: "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php", URI: "/disallowed/delete", HasController: true, Line: 7, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\DisallowedMethodNameController", Namespace: "App.Http.Controllers.DisallowedMethodNameController", Method: "404", Name: "disallowed.404", Path: "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php", URI: "/disallowed/404", HasController: true, Verbs: verbs([]string{"get", "head"})},
+	{Controller: "\\App\\Http\\Controllers\\DisallowedMethodNameController", Namespace: "App.Http.Controllers.DisallowedMethodNameController", Method: "default", Name: "default.login", Path: "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php", URI: "/disallowed/default", HasController: true, Verbs: verbs([]string{"get", "head"})},
+}
+
+// testdata/php holds files PHP Wayfinder generates for these routes, and in
+// blocks.txt, blocks of files that also hold workbench routes left out here.
 func TestGenerateMatchesPHPWayfinder(t *testing.T) {
-	var routes []Route
-	data, err := os.ReadFile(filepath.Join("testdata", "next", "routes.json"))
+	data, err := os.ReadFile(filepath.Join("testdata", "php", "blocks.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(data, &routes); err != nil {
-		t.Fatal(err)
-	}
+	blocks := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n\n")
 
 	for _, skipForms := range []bool{false, true} {
-		expected := filepath.Join("testdata", "next", "expected")
-		if skipForms {
-			expected += "-noform"
-		}
-		t.Run(expected, func(t *testing.T) {
-			base := t.TempDir()
-			if _, err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
-				t.Fatal(err)
+		t.Run(fmt.Sprintf("skipForms=%t", skipForms), func(t *testing.T) {
+			files := map[string]string{
+				"App/Http/Controllers/SharedUriController.ts":    "SharedUriController.ts",
+				"App/Http/Controllers/ModelBindingController.ts": "ModelBindingController.ts",
 			}
-			compareTrees(t, readTree(t, expected), withoutTypes(readTree(t, base)))
+			if skipForms {
+				files = map[string]string{"App/Http/Controllers/ModelBindingController.ts": "ModelBindingController.noform.ts"}
+			}
+			base := t.TempDir()
+			check := func() {
+				t.Helper()
+				if _, err := Generate(phpRoutes, Options{Base: base, SkipForms: skipForms}); err != nil {
+					t.Fatal(err)
+				}
+				got := readTree(t, base)
+				for path, fixture := range files {
+					want, err := os.ReadFile(filepath.Join("testdata", "php", fixture))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if diff := cmp.Diff(string(want), got[path]); diff != "" {
+						t.Errorf("%s differs from PHP's (-php +go):\n%s", path, diff)
+					}
+				}
+				for _, block := range blocks {
+					path, want, _ := strings.Cut(strings.TrimPrefix(block, "==> "), "\n")
+					if !strings.Contains(got[path], want) {
+						t.Errorf("%s is missing PHP's block:\n%s\n\ngot:\n%s", path, want, got[path])
+					}
+				}
+			}
+			check()
 
 			// A second run must rewrite a generated file edited to text of the
 			// same size.
-			name := "routes/index.ts"
-			edited := header + strings.Repeat("Z", len(readTree(t, base)[name])-len(header))
-			if err := os.WriteFile(filepath.Join(base, name), []byte(edited), 0o600); err != nil {
+			name := filepath.Join(base, "routes", "index.ts")
+			content, err := os.ReadFile(name)
+			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
+			edited := header + strings.Repeat("Z", len(content)-len(header))
+			if err := os.WriteFile(name, []byte(edited), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			compareTrees(t, readTree(t, expected), withoutTypes(readTree(t, base)))
+			check()
 		})
-	}
-}
-
-func withoutTypes(tree map[string]string) map[string]string {
-	delete(tree, "types.d.ts")
-
-	return tree
-}
-
-func compareTrees(t *testing.T, want, got map[string]string) {
-	t.Helper()
-	for path := range want {
-		if _, ok := got[path]; !ok {
-			t.Errorf("%s wasn't generated", path)
-		}
-	}
-	for path, content := range got {
-		expected, ok := want[path]
-		if !ok {
-			t.Errorf("%s was generated, but PHP doesn't generate it", path)
-			continue
-		}
-		if diff := cmp.Diff(expected, content); diff != "" {
-			t.Errorf("%s differs from PHP's (-php +go):\n%s", path, diff)
-		}
 	}
 }
 
@@ -324,20 +344,12 @@ func TestGenerateRenamesARouteOnlyByCase(t *testing.T) {
 }
 
 func TestGenerateRunsAtTheSameTime(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("testdata", "next", "routes.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var routes []Route
-	if err := json.Unmarshal(data, &routes); err != nil {
-		t.Fatal(err)
-	}
 	base := t.TempDir()
 	for range 20 {
 		errs := make(chan error, 2)
 		for range 2 {
 			go func() {
-				_, err := Generate(routes, Options{Base: base})
+				_, err := Generate(phpRoutes, Options{Base: base})
 				errs <- err
 			}()
 		}
@@ -349,21 +361,13 @@ func TestGenerateRunsAtTheSameTime(t *testing.T) {
 	}
 }
 
-// BenchmarkGenerate generates PHP Wayfinder's workbench routes, with forms,
-// into a fresh directory each time.
+// BenchmarkGenerate generates phpRoutes, with forms, into a fresh directory
+// each time.
 func BenchmarkGenerate(b *testing.B) {
-	data, err := os.ReadFile(filepath.Join("testdata", "next", "routes.json"))
-	if err != nil {
-		b.Fatal(err)
-	}
-	var routes []Route
-	if err := json.Unmarshal(data, &routes); err != nil {
-		b.Fatal(err)
-	}
 
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := Generate(routes, Options{Base: b.TempDir()}); err != nil {
+		if _, err := Generate(phpRoutes, Options{Base: b.TempDir()}); err != nil {
 			b.Fatal(err)
 		}
 	}
