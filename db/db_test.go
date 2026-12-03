@@ -990,6 +990,62 @@ func TestWithinJoinsTheTransactionThatBeganOnTheConnection(t *testing.T) {
 	})
 }
 
+func TestWhereInMatchesInEveryPostgresQueryMode(t *testing.T) {
+	url := os.Getenv("LARAVEL_TEST_POSTGRES_URL")
+	if url == "" {
+		t.Skip("LARAVEL_TEST_POSTGRES_URL isn't set")
+	}
+	separator := "?"
+	if strings.Contains(url, "?") {
+		separator = "&"
+	}
+
+	for _, mode := range []string{"cache_statement", "cache_describe", "describe_exec", "exec", "simple_protocol"} {
+		t.Run(mode, func(t *testing.T) {
+			conn, err := db.Open(db.Config{URL: url + separator + "default_query_exec_mode=" + mode}, drivers...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = conn.Close() })
+
+			ctx := conn.Context(t.Context())
+			if err := conn.Schema().DropIfExists(ctx, "dbtest_modes"); err != nil {
+				t.Fatal(err)
+			}
+			if err := conn.Schema().Create(ctx, "dbtest_modes", func(table *db.Blueprint) {
+				table.Integer("id").Primary()
+				table.String("title")
+				table.Timestamp("published_at").Nullable()
+			}); err != nil {
+				t.Fatal(err)
+			}
+			for id, title := range []string{"Hello", `Dr\aft`, `a"b`} {
+				insert(t, conn, "dbtest_modes", db.Values{"id": id + 1, "title": title, "published_at": published})
+			}
+
+			rows := db.Table("dbtest_modes").On(conn)
+			counts := map[string]*db.Query{
+				"ids":       rows.WhereIn("id", []int{1, 3, 9}),
+				"not ids":   rows.WhereNotIn("id", []int{1}),
+				"quote":     rows.WhereIn("title", []string{`x","Hello`, `a"b`}),
+				"backslash": rows.WhereIn("title", []string{`Dr\aft`}),
+				"a null":    rows.WhereIn("title", []any{"Hello", nil}),
+				"times":     rows.WhereIn("published_at", []time.Time{published.In(time.FixedZone("EST", -5*60*60))}),
+				"text":      rows.WhereIn("title", []postTitle{{"Hello"}, {`Dr\aft`}}),
+			}
+			want := map[string]int{"ids": 2, "not ids": 2, "quote": 1, "backslash": 1, "a null": 1, "times": 3, "text": 2}
+			for name, q := range counts {
+				count, err := q.Count(ctx)
+				if err != nil {
+					t.Errorf("%s: %v", name, err)
+				} else if count != want[name] {
+					t.Errorf("%s counted %d rows, want %d", name, count, want[name])
+				}
+			}
+		})
+	}
+}
+
 func TestStatementSavepointsCommitsAfterAHandledFailedStatement(t *testing.T) {
 	url := os.Getenv("LARAVEL_TEST_POSTGRES_URL")
 	if url == "" {
