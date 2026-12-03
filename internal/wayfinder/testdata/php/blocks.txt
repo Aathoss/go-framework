@@ -151,3 +151,30 @@ update.url = (args: { post: string | number } | [ post: string | number ] | stri
 const nested = {
     child: Object.assign(child, childA5ec863),
 }
+
+==> App/Http/Controllers/TwoRoutesSameActionController.ts
+export const same = {
+    "/two-routes-one-action-1": samee56f6500fb09da740f771421e4026070,
+    "/two-routes-one-action-2": same56cca9ae0647934b302433abe80a55a4,
+}
+
+==> routes/disallowed/index.ts
+const disallowed = {
+    "404": method404,
+}
+
+export default disallowed
+
+==> routes/index.ts
+    "invalid#js@name": invalid_js_name,
+
+==> App/Http/Controllers/SearchController.ts (forms)
+/**
+ * @see \App\Http\Controllers\SearchController::show
+ * @see /app/workbench/app/Http/Controllers/SearchController.php:12
+ * @route "/search/{type}"
+ */
+showForm.query = (args: { type: string | number } | [ type: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<"post"> => ({
+    action: show.url(args, formSafeOptions("query", options)),
+    method: "post",
+})

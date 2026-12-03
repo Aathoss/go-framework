@@ -46,12 +46,13 @@ var phpRoutes = []Route{
 
 // testdata/php holds files PHP Wayfinder generates for these routes, and in
 // blocks.txt, blocks of files that also hold workbench routes left out here.
+// A block marked (forms) is only generated with form variants.
 func TestGenerateMatchesPHPWayfinder(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "php", "blocks.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	blocks := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n\n")
+	blocks := strings.Split(strings.TrimPrefix(strings.TrimSuffix(string(data), "\n"), "==> "), "\n\n==> ")
 
 	for _, skipForms := range []bool{false, true} {
 		t.Run(fmt.Sprintf("skipForms=%t", skipForms), func(t *testing.T) {
@@ -79,7 +80,14 @@ func TestGenerateMatchesPHPWayfinder(t *testing.T) {
 					}
 				}
 				for _, block := range blocks {
-					path, want, _ := strings.Cut(strings.TrimPrefix(block, "==> "), "\n")
+					path, want, _ := strings.Cut(block, "\n")
+					path, formsOnly := strings.CutSuffix(path, " (forms)")
+					if formsOnly && skipForms {
+						continue
+					}
+					if _, ok := got[path]; !ok || want == "" {
+						t.Fatalf("blocks.txt names %q, which isn't generated or has no block", path)
+					}
 					if !strings.Contains(got[path], want) {
 						t.Errorf("%s is missing PHP's block:\n%s\n\ngot:\n%s", path, want, got[path])
 					}
@@ -344,12 +352,26 @@ func TestGenerateRenamesARouteOnlyByCase(t *testing.T) {
 }
 
 func TestGenerateRunsAtTheSameTime(t *testing.T) {
+	// Five copies of phpRoutes under other names give the runs more files to
+	// race on.
+	var routes []Route
+	for i := range 5 {
+		for _, route := range phpRoutes {
+			if route.Name != "" {
+				route.Name = fmt.Sprintf("copy%d.%s", i, route.Name)
+			}
+			if route.Namespace != "" {
+				route.Namespace = fmt.Sprintf("Copy%d.%s", i, route.Namespace)
+			}
+			routes = append(routes, route)
+		}
+	}
 	base := t.TempDir()
 	for range 20 {
 		errs := make(chan error, 2)
 		for range 2 {
 			go func() {
-				_, err := Generate(phpRoutes, Options{Base: base})
+				_, err := Generate(routes, Options{Base: base})
 				errs <- err
 			}()
 		}
@@ -364,7 +386,6 @@ func TestGenerateRunsAtTheSameTime(t *testing.T) {
 // BenchmarkGenerate generates phpRoutes, with forms, into a fresh directory
 // each time.
 func BenchmarkGenerate(b *testing.B) {
-
 	b.ReportAllocs()
 	for b.Loop() {
 		if _, err := Generate(phpRoutes, Options{Base: b.TempDir()}); err != nil {
