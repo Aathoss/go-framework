@@ -64,7 +64,7 @@ func Render(routes []Route, options Options) map[string]string {
 
 	files := map[string]string{"index.ts": Helper}
 	for _, p := range e.order {
-		files[p] = header + e.content(p)
+		files[p] = e.content(p)
 	}
 	for p, content := range renderTypes(routes, options) {
 		files[p] = header + content
@@ -204,12 +204,12 @@ func (e *emitter) commonImports(routes []Route, p string) {
 	}
 }
 
-// content returns a file's text after its imports, with the default export
-// of a named routes file, which also gathers the named routes beneath it. It
-// adds the imports of those routes to the file.
+// content returns a file's text, with the default export of a named routes
+// file, which also gathers the named routes beneath it. It adds the imports
+// of those routes to the file, and releases the file's parts.
 func (e *emitter) content(p string) string {
 	f := e.files[p]
-	content := slices.Clone(f.content)
+	content := f.content
 	if len(f.exports) > 0 {
 		dir := path.Dir(p)
 		var obj object
@@ -248,12 +248,27 @@ func (e *emitter) content(p string) string {
 		content = append(content, "", "const "+name+" = "+obj.String(), "", "export default "+name)
 	}
 
-	text := strings.Join(content, "\n")
-	if lines := f.imports.lines(); len(lines) > 0 {
-		text = strings.Join(lines, "\n") + "\n\n" + text
+	lines := f.imports.lines()
+	if len(lines) > 0 {
+		lines = append(lines, "")
 	}
+	parts := append(lines, content...)
+	size := len(header)
+	for _, part := range parts {
+		size += len(part) + 1
+	}
+	var b strings.Builder
+	b.Grow(size)
+	b.WriteString(header)
+	for i, part := range parts {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(part)
+	}
+	f.content = nil
 
-	return text
+	return b.String()
 }
 
 // subdirImport names a subdirectory's barrel. A directory named index holds
@@ -472,7 +487,7 @@ func writeAll(base string, paths []string, content func(string) string) error {
 			for i := range next {
 				// Writing by path follows symlinked directories, as PHP's put does.
 				name := filepath.Join(base, filepath.FromSlash(paths[i]))
-				if err := writeFile(name, []byte(content(paths[i]))); err != nil {
+				if err := writeFile(name, content(paths[i])); err != nil {
 					errs[i] = fmt.Errorf("writing %s: %w", name, err)
 				}
 			}
@@ -504,7 +519,7 @@ func shareAFile(paths []string) bool {
 
 // writeFile replaces name with content through a temporary file, so a run
 // at the same time, or a crash, never sees it half written.
-func writeFile(name string, content []byte) (err error) {
+func writeFile(name, content string) (err error) {
 	dir := filepath.Dir(name)
 	// #nosec G301 -- the frontend build and editors read the generated sources.
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -520,7 +535,7 @@ func writeFile(name string, content []byte) (err error) {
 			_ = os.Remove(tmp.Name())
 		}
 	}()
-	if _, err := tmp.Write(content); err != nil {
+	if _, err := tmp.WriteString(content); err != nil {
 		_ = tmp.Close()
 
 		return err
