@@ -173,7 +173,10 @@ func renderTypes(routes []Route, options Options) map[string]string {
 
 	for _, d := range t.Decls {
 		text := "export type " + d.Name + " = " + resolve(d.Type)
-		ns.add(namespaceOf(d.ImportPath)+"."+d.Name, text).see(seeLines(d.See, d.Path, d.Line)...)
+		// A type's doc comment comes first, as the Rust version writes it.
+		b := ns.add(namespaceOf(d.ImportPath)+"."+d.Name, text)
+		b.meta = append(slices.Clone(d.Doc), b.meta...)
+		b.see(seeLines(d.See, d.Path, d.Line)...)
 		if d.Enum != nil {
 			files[strings.Join(strings.Split(namespaceOf(d.ImportPath), "."), "/")+"/"+d.Name+".ts"] = enumFile(d)
 		}

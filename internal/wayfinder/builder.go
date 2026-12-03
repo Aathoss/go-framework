@@ -65,7 +65,7 @@ func docblock(meta []string) string {
 		return ""
 	}
 
-	return "/**\n * " + strings.Join(meta, "\n * ") + "\n */\n"
+	return strings.ReplaceAll("/**\n * "+strings.Join(meta, "\n * ")+"\n */\n", " * \n", " *\n")
 }
 
 // pair is a key and value of an object literal or type.
