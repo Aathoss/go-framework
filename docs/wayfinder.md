@@ -4,6 +4,7 @@
 - [Generating TypeScript](#generating-typescript)
     - [Where files are written](#where-files-are-written)
     - [Command options](#command-options)
+    - [Configuration](#configuration)
     - [Keeping files up to date](#keeping-files-up-to-date)
 - [Linking to routes](#linking-to-routes)
     - [Route parameters](#route-parameters)
@@ -109,11 +110,32 @@ The command accepts PHP Wayfinder's options, along with `--check`:
 | Option | Description |
 | --- | --- |
 | `--path=<directory>` | Write into another directory. A relative path resolves against your application's root. |
-| `--skip-actions` | Don't generate the handlers' files. |
-| `--skip-routes` | Don't generate the `routes` directory. |
-| `--skip-forms` | Don't generate the [`.form` variants](#forms). |
+| `--base-path=<directory>` | Read the Go module in another directory. |
+| `--app-path=<directories>` | Only read the packages in these comma-separated directories for [types](#types), such as `handlers,models`. |
 | `--check` | Write nothing, list the files that are out of date, and fail if there are some. |
-| `--with-form`, `--skip-database` | Accepted for compatibility with PHP Wayfinder and its Vite plugin. They have no effect. |
+| `--fresh` | Accepted for compatibility with PHP Wayfinder. Laravel keeps no cache, so every run reads your source afresh. |
+
+<a name="configuration"></a>
+### Configuration
+
+What the command generates is set by `WAYFINDER_*` environment variables, the same ones PHP Wayfinder's `config/wayfinder.php` reads. You may set them in your `.env` file:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `WAYFINDER_GENERATE_ROUTE_ACTIONS` | `true` | Generate the handlers' files. |
+| `WAYFINDER_GENERATE_NAMED_ROUTES` | `true` | Generate the `routes` directory. |
+| `WAYFINDER_GENERATE_FORM_VARIANT` | `true` | Generate the [`.form` variants](#forms). |
+| `WAYFINDER_IGNORE_ROUTE_NAMES` | | Comma-separated route names to leave out, where `*` matches anything, such as `admin.*`. |
+| `WAYFINDER_IGNORE_ROUTE_URLS` | | Comma-separated URIs to leave out, such as `internal/*`. |
+| `WAYFINDER_GENERATE_MODELS` | `true` | Declare the [models](#models) your handlers query. |
+| `WAYFINDER_GENERATE_INERTIA_SHARED_DATA` | `true` | Declare your [shared props](#inertia-pages-and-shared-data). |
+| `WAYFINDER_GENERATE_INERTIA_COMPONENT` | `false` | Name the [Inertia component](#inertia-pages-and-shared-data) a route renders in its functions. |
+| `WAYFINDER_GENERATE_BROADCAST_CHANNELS` | `true` | Generate your [broadcast](#broadcasting) channels. |
+| `WAYFINDER_GENERATE_BROADCAST_EVENTS` | `true` | Generate your broadcast events. |
+| `WAYFINDER_GENERATE_ENVIRONMENT_VARIABLES` | `true` | Declare your `VITE_` [environment variables](#environment-variables). |
+| `WAYFINDER_GENERATE_ENUMS` | `true` | Generate every exported [enum](#enums). |
+
+Your code may also read them from `config.From(ctx).Wayfinder`.
 
 <a name="keeping-files-up-to-date"></a>
 ### Keeping files up to date
@@ -377,6 +399,16 @@ export default function Show({ post, related }: Inertia.Pages.Posts.Show) {
     // ...
 }
 ```
+
+When `WAYFINDER_GENERATE_INERTIA_COMPONENT` is `true`, a route's definition also names the component its handler renders, and each function gets a `withComponent` variant that adds it:
+
+```ts
+import { show } from '@/wayfinder/app/handlers/posts';
+
+show.withComponent(post); // { url: '/posts/1', method: 'get', component: 'Posts/Show' }
+```
+
+A handler that renders one of several components takes the component as its first argument.
 
 The props your Inertia middleware's `Share` function returns are `Inertia.SharedData`, which every page's type includes. Laravel also declares them in `inertia-config.d.ts`, so Inertia's `usePage().props` knows them on any page.
 
