@@ -1,13 +1,15 @@
 package wayfinder
 
 import (
-	"bytes"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -34,20 +36,19 @@ func TestGenerateMatchesPHPWayfinder(t *testing.T) {
 		}
 		t.Run(expected, func(t *testing.T) {
 			base := t.TempDir()
-			if err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
+			if _, err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
 				t.Fatal(err)
 			}
 			compareTrees(t, readTree(t, expected), withoutTypes(readTree(t, base)))
 
-			// A second run must rewrite a file changed to text of the same size.
-			for name, content := range readTree(t, base) {
-				if err := os.WriteFile(filepath.Join(base, name), bytes.Repeat([]byte("Z"), len(content)), 0o600); err != nil {
-					t.Fatal(err)
-				}
-
-				break
+			// A second run must rewrite a generated file edited to text of the
+			// same size.
+			name := "routes/index.ts"
+			edited := header + strings.Repeat("Z", len(readTree(t, base)[name])-len(header))
+			if err := os.WriteFile(filepath.Join(base, name), []byte(edited), 0o600); err != nil {
+				t.Fatal(err)
 			}
-			if err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
+			if _, err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
 				t.Fatal(err)
 			}
 			compareTrees(t, readTree(t, expected), withoutTypes(readTree(t, base)))
@@ -88,13 +89,13 @@ func TestGenerateDeletesFilesFromEarlierRuns(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, nil, 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(header), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	routes := []Route{{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: []Verb{NewVerb("get"), NewVerb("head")}}}
-	if err := Generate(routes, Options{Base: base}); err != nil {
+	if _, err := Generate(routes, Options{Base: base}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -168,7 +169,7 @@ func TestGenerateFollowsSymlinkedOutputAndKeepsLinkedDirectories(t *testing.T) {
 		{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: verbs},
 		{Controller: `\Closure`, Method: "__invoke", Name: "admin.users", URI: "/admin/users", Verbs: verbs},
 	}
-	if err := Generate(routes, Options{Base: base}); err != nil {
+	if _, err := Generate(routes, Options{Base: base}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -194,7 +195,7 @@ func TestGenerateWritesTheBarrelLastWhenTwoPathsNameOneFile(t *testing.T) {
 	want := Render(routes, Options{})["routes/a/b/index.ts"]
 	for range 20 {
 		base := t.TempDir()
-		if err := Generate(routes, Options{Base: base}); err != nil {
+		if _, err := Generate(routes, Options{Base: base}); err != nil {
 			t.Fatal(err)
 		}
 		got, err := os.ReadFile(filepath.Join(base, "routes", "a", "b", "index.ts"))
@@ -204,6 +205,69 @@ func TestGenerateWritesTheBarrelLastWhenTwoPathsNameOneFile(t *testing.T) {
 		if string(got) != want {
 			t.Fatalf("routes/a/b/index.ts = %q, want the barrel %q", got, want)
 		}
+	}
+}
+
+func TestGenerateChecksAndPrunesOnlyItsOwnFiles(t *testing.T) {
+	base := t.TempDir()
+	verbs := []Verb{NewVerb("get")}
+	routes := []Route{
+		{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: verbs},
+		{Controller: `\Closure`, Method: "__invoke", Name: "posts.index", URI: "/posts", Verbs: verbs},
+	}
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Generate(routes, Options{Base: base}); err != nil {
+		t.Fatal(err)
+	}
+	write("routes/stale/index.ts", header+"export {}")
+	write("mine.ts", "export {}")
+	old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(filepath.Join(base, "index.ts"), old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	changes, err := Generate(routes[:1], Options{Base: base, Check: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes.Written) > 0 ||
+		!slices.Equal(changes.Removed, []string{"routes/posts/index.ts", "routes/stale/index.ts"}) {
+		t.Errorf("--check reports %+v", changes)
+	}
+	if _, err := os.Stat(filepath.Join(base, "routes/stale/index.ts")); err != nil {
+		t.Errorf("--check removed a file: %v", err)
+	}
+
+	if _, err := Generate(routes[:1], Options{Base: base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "routes/stale")); !os.IsNotExist(err) {
+		t.Errorf("a stale generated file or its directory was kept: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "mine.ts")); err != nil {
+		t.Errorf("a file without the header was removed: %v", err)
+	}
+
+	changes, err = Generate(routes[:1], Options{Base: base, Check: true})
+	if err != nil || len(changes.Written)+len(changes.Removed) > 0 {
+		t.Errorf("an up-to-date directory reports %+v, %v", changes, err)
+	}
+	if after, err := os.Stat(filepath.Join(base, "index.ts")); err != nil || !after.ModTime().Equal(old) {
+		t.Errorf("the unchanged helper was rewritten: %v", err)
+	}
+
+	write("routes/index.ts", "export const home = 1")
+	var foreign *ForeignFileError
+	if _, err := Generate(routes[:1], Options{Base: base}); !errors.As(err, &foreign) {
+		t.Errorf("a file Wayfinder didn't write was replaced: %v", err)
 	}
 }
 
@@ -221,7 +285,7 @@ func BenchmarkGenerate(b *testing.B) {
 
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := Generate(routes, Options{Base: b.TempDir()}); err != nil {
+		if _, err := Generate(routes, Options{Base: b.TempDir()}); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -39,12 +40,16 @@ type Options struct {
 	// Echo writes echo-broadcast-events.d.ts for Echo's React and Vue
 	// adapters.
 	Echo bool
+	// Check only reports what a run would change, and writes nothing.
+	Check bool
 }
 
 // Generate writes the helper and the TypeScript for routes under
-// options.Base, rewriting only changed files and deleting stale ones.
-func Generate(routes []Route, options Options) error {
-	return write(options.Base, Render(routes, options))
+// options.Base, rewriting only changed files. It removes the files it
+// wrote before and no longer generates, and fails rather than replace a
+// file it didn't write.
+func Generate(routes []Route, options Options) (Changes, error) {
+	return syncFiles(options.Base, Render(routes, options), options.Check)
 }
 
 // Render returns the generated files, keyed by their path under Base.
@@ -329,20 +334,93 @@ func barrels(files map[string]string) map[string]string {
 	return out
 }
 
-// write writes files under base, rewriting only changed ones, then deletes
-// the other files there.
-func write(base string, files map[string]string) (err error) {
-	paths := make([]string, 0, len(files))
+// Changes are the files a run writes and removes under Base, sorted.
+type Changes struct {
+	Written, Removed []string
+}
+
+// ForeignFileError is a file in the way of a generated one that Wayfinder
+// didn't write, which a run leaves alone.
+type ForeignFileError struct{ Path string }
+
+func (e *ForeignFileError) Error() string {
+	return e.Path + " exists, and Wayfinder didn't write it: move it, or generate into another directory with --path"
+}
+
+// syncFiles brings base up to date with files: it writes the changed ones and
+// removes the files Wayfinder wrote before that it no longer generates.
+// With check, it only reports what it would change.
+func syncFiles(base string, files map[string]string, check bool) (Changes, error) {
+	// Two paths that clean to one file are one write, and the last in
+	// order wins, as when they're written one by one.
+	clean := make(map[string]string, len(files))
 	for p := range files {
 		if !filepath.IsLocal(p) {
-			return fmt.Errorf("writing %s: path escapes the output directory", p)
+			return Changes{}, fmt.Errorf("writing %s: path escapes the output directory", p)
 		}
-		paths = append(paths, p)
+		if c := path.Clean(p); clean[c] == "" || p > clean[c] {
+			clean[c] = p
+		}
+	}
+	paths := make([]string, 0, len(clean))
+	for c := range clean {
+		paths = append(paths, c)
 	}
 	slices.Sort(paths)
 
-	// Files are independent, so they are written in parallel, unless two are
-	// one file and the last must win, as on a case-insensitive disk.
+	var changes Changes
+	for _, p := range paths {
+		name := filepath.Join(base, filepath.FromSlash(p))
+		existing, err := os.ReadFile(name)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return Changes{}, err
+		case string(existing) == files[clean[p]]:
+			continue
+		case p != "index.ts" && !bytes.HasPrefix(existing, []byte(header)):
+			return Changes{}, &ForeignFileError{Path: name}
+		}
+		changes.Written = append(changes.Written, p)
+	}
+
+	root, err := os.OpenRoot(base)
+	if errors.Is(err, fs.ErrNotExist) {
+		if !check {
+			err = writeAll(base, changes.Written, func(p string) string { return files[clean[p]] })
+		}
+
+		return changes, err
+	}
+	if err != nil {
+		return Changes{}, err
+	}
+	defer root.Close() //nolint:errcheck // a failed close of a directory changes nothing
+
+	if changes.Removed, err = stale(root, clean); err != nil {
+		return Changes{}, fmt.Errorf("pruning %s: %w", base, err)
+	}
+	if check {
+		return changes, nil
+	}
+	if err := writeAll(base, changes.Written, func(p string) string { return files[clean[p]] }); err != nil {
+		return Changes{}, err
+	}
+	for _, p := range changes.Removed {
+		if err := root.Remove(p); err != nil {
+			return Changes{}, err
+		}
+	}
+	if _, err := pruneEmpty(root, "."); err != nil {
+		return Changes{}, fmt.Errorf("pruning %s: %w", base, err)
+	}
+
+	return changes, nil
+}
+
+// writeAll writes paths under base. Files are independent, so they are
+// written in parallel, unless two are one file on a case-insensitive disk.
+func writeAll(base string, paths []string, content func(string) string) error {
 	count := runtime.GOMAXPROCS(0)
 	if shareAFile(paths) {
 		count = 1
@@ -355,7 +433,7 @@ func write(base string, files map[string]string) (err error) {
 			for i := range next {
 				// Writing by path follows symlinked directories, as PHP's put does.
 				name := filepath.Join(base, filepath.FromSlash(paths[i]))
-				if err := writeIfChanged(name, []byte(files[paths[i]])); err != nil {
+				if err := writeFile(name, []byte(content(paths[i]))); err != nil {
 					errs[i] = fmt.Errorf("writing %s: %w", name, err)
 				}
 			}
@@ -366,31 +444,8 @@ func write(base string, files map[string]string) (err error) {
 	}
 	close(next)
 	workers.Wait()
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
 
-	written := make(map[string]bool, len(paths))
-	for _, p := range paths {
-		written[path.Clean(p)] = true
-	}
-	// Pruning doesn't follow symlinks, as PHP's allFiles doesn't, so it never
-	// deletes files outside base.
-	// #nosec G301 -- the frontend build and editors read the generated sources.
-	if err := os.MkdirAll(base, 0o755); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(base)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-
-	if err := prune(root, written); err != nil {
-		return fmt.Errorf("pruning %s: %w", base, err)
-	}
-
-	return nil
+	return errors.Join(errs...)
 }
 
 // shareAFile reports whether two paths name one file, after cleaning or on a
@@ -408,12 +463,7 @@ func shareAFile(paths []string) bool {
 	return false
 }
 
-func writeIfChanged(name string, content []byte) error {
-	if info, err := os.Stat(name); err == nil && info.Size() == int64(len(content)) {
-		if existing, err := os.ReadFile(name); err == nil && bytes.Equal(existing, content) {
-			return nil
-		}
-	}
+func writeFile(name string, content []byte) error {
 	// #nosec G301 -- the frontend build and editors read the generated sources.
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		return err
@@ -423,9 +473,13 @@ func writeIfChanged(name string, content []byte) error {
 	return os.WriteFile(name, content, 0o644)
 }
 
-// prune deletes unwritten files and empty directories in root, keeping
-// dotfiles and directory symlinks as PHP does.
-func prune(root *os.Root, written map[string]bool) error {
+// stale returns the files in root that Wayfinder wrote, as their header
+// says, and no longer generates. The walk doesn't follow symlinks, as PHP's
+// allFiles doesn't, so it never reaches files outside root, and it skips
+// dotfiles.
+func stale(root *os.Root, generated map[string]string) ([]string, error) {
+	var out []string
+	prefix := make([]byte, len(header))
 	err := fs.WalkDir(root.FS(), ".", func(p string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -437,29 +491,25 @@ func prune(root *os.Root, written map[string]bool) error {
 
 			return nil
 		}
-		if entry.IsDir() || written[p] || linksToDirectory(root, p, entry) {
+		if !entry.Type().IsRegular() || generated[p] != "" {
 			return nil
 		}
+		f, err := root.Open(p)
+		if err != nil {
+			return err
+		}
+		n, _ := io.ReadFull(f, prefix)
+		if err := f.Close(); err != nil {
+			return err
+		}
+		if string(prefix[:n]) == header {
+			out = append(out, p)
+		}
 
-		return root.Remove(p)
+		return nil
 	})
-	if err != nil {
-		return err
-	}
-	_, err = pruneEmpty(root, ".")
 
-	return err
-}
-
-// linksToDirectory reports whether entry is a symlink to a directory, or to
-// something outside root that can't be inspected.
-func linksToDirectory(root *os.Root, p string, entry fs.DirEntry) bool {
-	if entry.Type()&fs.ModeSymlink == 0 {
-		return false
-	}
-	info, err := root.Stat(p)
-
-	return err == nil && info.IsDir() || err != nil && !errors.Is(err, fs.ErrNotExist)
+	return out, err
 }
 
 // pruneEmpty deletes dir's empty subdirectories and reports whether dir then
