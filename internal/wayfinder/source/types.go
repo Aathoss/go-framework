@@ -107,9 +107,27 @@ func (a *analysis) declare(s scope, p *pkg, path, name string) string {
 		return "string"
 	}
 
+	_, isEnum := enum(p, spec)
+	if s.input && !isEnum {
+		// Input is written inline, as PHP writes a form request's rules,
+		// so a type a handler both receives and sends keeps one shape.
+		return a.expand(key, func() string {
+			inner := scope{p: p, path: path, file: file, input: true, depth: s.depth + 1}
+			if st, ok := spec.Type.(*ast.StructType); ok {
+				return a.object(inner, st, a.required(p, name, st))
+			}
+
+			return a.typeScript(inner, spec.Type)
+		})
+	}
+
 	tsName := name
 	if rename := directiveValue(doc, renameDirective); rename != "" {
-		tsName = rename
+		if !identifier.MatchString(rename) {
+			a.errs = append(a.errs, fmt.Errorf("%s.%s: %s needs a TypeScript identifier, not %q", path, name, strings.TrimSpace(renameDirective), rename))
+		} else {
+			tsName = rename
+		}
 	}
 	state := &declState{Decl: Decl{
 		ImportPath: path,
@@ -122,23 +140,18 @@ func (a *analysis) declare(s scope, p *pkg, path, name string) string {
 	a.decls[key] = state
 	a.order = append(a.order, key)
 
-	inner := scope{p: p, path: path, file: file, input: s.input}
+	inner := scope{p: p, path: path, file: file}
 	if values, ok := enum(p, spec); ok {
 		state.Enum = values
-		state.Type = "never"
-		if len(values) > 0 {
-			literals := make([]string, len(values))
-			for i, v := range values {
-				literals[i] = v.Value
+		var literals []string
+		for _, v := range values {
+			if !slices.Contains(literals, v.Value) {
+				literals = append(literals, v.Value)
 			}
-			state.Type = strings.Join(slices.Compact(literals), " | ")
 		}
+		state.Type = strings.Join(literals, " | ")
 	} else if st, ok := spec.Type.(*ast.StructType); ok {
-		var required map[string]bool
-		if s.input {
-			required = a.required(p, name, st)
-		}
-		state.Type = a.object(inner, st, required)
+		state.Type = a.object(inner, st, nil)
 	} else {
 		state.Type = a.typeScript(inner, spec.Type)
 	}
@@ -254,7 +267,7 @@ func (a *analysis) selector(s scope, sel *ast.SelectorExpr, args []ast.Expr) str
 		return "unknown"
 	}
 	switch path + "." + sel.Sel.Name {
-	case "time.Time", "go.laravel.com/date.Date", "go.laravel.com/numeric.Decimal", "uuid.UUID",
+	case "time.Time", "go.laravel.com/date.Date", "go.laravel.com/numeric.Decimal", "uuid.UUID", "github.com/google/uuid.UUID",
 		"net/netip.Addr", "net/netip.Prefix", "net/netip.AddrPort":
 		return "string"
 	case "go.laravel.com/db.JSON", validationPkg + ".Sometimes":
@@ -311,8 +324,19 @@ func (a *analysis) named(s scope, p *pkg, path, name string, args []ast.Expr) st
 	if hasDirective(p.typeDoc(name), ignoreDirective) {
 		return "unknown"
 	}
+	params := a.typeParams(s, spec, args)
 
+	return a.expand(typeKey{path, name}, func() string {
+		return a.typeScript(scope{p: p, path: path, file: file, input: s.input, params: params, depth: s.depth + 1}, spec.Type)
+	})
+}
+
+// typeParams maps a generic type's parameters to the types of args.
+func (a *analysis) typeParams(s scope, spec *ast.TypeSpec, args []ast.Expr) map[string]string {
 	params := map[string]string{}
+	if spec.TypeParams == nil {
+		return params
+	}
 	i := 0
 	for _, field := range spec.TypeParams.List {
 		for _, ident := range field.Names {
@@ -324,13 +348,26 @@ func (a *analysis) named(s scope, p *pkg, path, name string, args []ast.Expr) st
 		}
 	}
 
-	return a.typeScript(scope{p: p, path: path, file: file, input: s.input, params: params, depth: s.depth + 1}, spec.Type)
+	return params
+}
+
+// expand writes a type inline, or unknown where it refers to itself, so
+// a recursive type is written once rather than to maxDepth.
+func (a *analysis) expand(key typeKey, write func() string) string {
+	if a.expanding[key] {
+		return "unknown"
+	}
+	a.expanding[key] = true
+	defer delete(a.expanding, key)
+
+	return write()
 }
 
 // field is one property of an object type.
 type field struct {
 	name, ts string
 	optional bool
+	tagged   bool
 	depth    int
 }
 
@@ -347,14 +384,28 @@ func (a *analysis) object(s scope, st *ast.StructType, required map[string]bool)
 			nearest[f.name] = f.depth
 		}
 	}
-	var properties []string
-	seen := map[string]bool{}
-	for _, f := range fields {
-		if f.depth != nearest[f.name] || seen[f.name] {
+	// Of several fields at that depth, encoding/json/v2 keeps the one
+	// tagged with the name, or drops them all.
+	winner := map[string]int{}
+	for i, f := range fields {
+		if f.depth != nearest[f.name] {
 			continue
 		}
-		seen[f.name] = true
-		properties = append(properties, property(f.name, f.ts, f.optional))
+		j, ok := winner[f.name]
+		switch {
+		case !ok:
+			winner[f.name] = i
+		case j >= 0 && fields[j].tagged == f.tagged, j < 0 && !f.tagged:
+			winner[f.name] = -1
+		case f.tagged && (j < 0 || !fields[j].tagged):
+			winner[f.name] = i
+		}
+	}
+	var properties []string
+	for i, f := range fields {
+		if winner[f.name] == i {
+			properties = append(properties, property(f.name, f.ts, f.optional))
+		}
 	}
 
 	return objectType(properties)
@@ -395,8 +446,13 @@ func (a *analysis) fields(s scope, st *ast.StructType, depth int, optional bool,
 			embedded := embeddedName(f.Type)
 			_, pointer := f.Type.(*ast.StarExpr)
 			if name == "" || slices.Contains(options, "inline") {
-				if inner, innerScope, ok := a.structOf(s, f.Type); ok {
-					out = append(out, a.fields(innerScope, inner, depth+1, optional || pointer, required)...)
+				if inner, innerScope, key, ok := a.structOf(s, f.Type); ok {
+					if !a.expanding[key] {
+						a.expanding[key] = true
+						out = append(out, a.fields(innerScope, inner, depth+1, optional || pointer, required)...)
+						delete(a.expanding, key)
+					}
+
 					continue
 				}
 			}
@@ -441,20 +497,28 @@ func (a *analysis) property(s scope, f *ast.Field, goName, jsonName string, opti
 		optional = true
 	}
 
-	return field{name: name, ts: ts, optional: optional, depth: depth}
+	return field{name: name, ts: ts, optional: optional, tagged: jsonName != "", depth: depth}
 }
 
 // structOf returns the struct an embedded field names, if the module
-// declares it.
-func (a *analysis) structOf(s scope, expr ast.Expr) (*ast.StructType, scope, bool) {
+// declares it, with a generic struct's type arguments in its scope.
+func (a *analysis) structOf(s scope, expr ast.Expr) (*ast.StructType, scope, typeKey, bool) {
+	expr = deref(expr)
+	var args []ast.Expr
+	switch g := expr.(type) {
+	case *ast.IndexExpr:
+		expr, args = g.X, []ast.Expr{g.Index}
+	case *ast.IndexListExpr:
+		expr, args = g.X, g.Indices
+	}
 	q, path, name := a.m.named(s.p, s.path, s.file, expr)
 	if q == nil {
-		return nil, s, false
+		return nil, s, typeKey{}, false
 	}
 	spec, file := q.typeSpec(name)
 	st, ok := spec.Type.(*ast.StructType)
 
-	return st, scope{p: q, path: path, file: file, input: s.input, depth: s.depth + 1}, ok
+	return st, scope{p: q, path: path, file: file, input: s.input, params: a.typeParams(s, spec, args), depth: s.depth + 1}, typeKey{path, name}, ok
 }
 
 func (a *analysis) isSometimes(s scope, expr ast.Expr) bool {
@@ -593,6 +657,9 @@ func constants(p *pkg, name string) ([]Constant, bool) {
 
 // literal evaluates a constant expression of strings, numbers, and iota.
 func literal(expr ast.Expr, iota int64) (string, bool) {
+	if call, ok := expr.(*ast.CallExpr); ok && len(call.Args) == 1 {
+		return literal(call.Args[0], iota)
+	}
 	if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.STRING {
 		value, err := strconv.Unquote(lit.Value)
 

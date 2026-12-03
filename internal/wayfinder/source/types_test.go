@@ -29,11 +29,9 @@ func TestTypes(t *testing.T) {
 		// fields hidden; omitzero makes a key optional and drops null.
 		"example.com/app/models.Post": "{ id: number, title: string, body: string | null, status: example.com/app/models.Status, " +
 			"published_at?: string, author?: example.com/app/models.Author, Tags: string[] }",
-		"example.com/app/models.Author":   "{ id: number, posts?: example.com/app/models.Post[] }",
-		"example.com/app/models.Status":   `"draft" | "published"`,
-		"example.com/app/models.Priority": "1 | 2",
-		// Input fields are optional unless their rules require them.
-		"example.com/app/handlers.StorePost":  "{ title: string, body?: string | null, status?: string }",
+		"example.com/app/models.Author":       "{ id: number, posts?: example.com/app/models.Post[] }",
+		"example.com/app/models.Status":       `"draft" | "published"`,
+		"example.com/app/models.Priority":     "1 | 2",
 		"example.com/app/handlers.Dashboard":  "{ total: number }",
 		"example.com/app/events.OrderShipped": "{ order_id: number }",
 	} {
@@ -72,8 +70,32 @@ func TestTypes(t *testing.T) {
 	if len(types.Events) != 2 || types.Events[1].Name != "ping" || types.Events[1].Payload != "{ at: string }" {
 		t.Errorf("events = %+v", types.Events)
 	}
-	if got := plain(types.Requests["example.com/app/handlers.Store"]); got != "example.com/app/handlers.StorePost" {
-		t.Errorf("Store's request = %s", got)
+	// Input is written inline, with fields optional unless their rules
+	// require them.
+	if got, want := plain(types.Requests["example.com/app/handlers.Store"]), "{ title: string, body?: string | null, status?: string }"; got != want {
+		t.Errorf("Store's request = %s, want %s", got, want)
+	}
+	if _, ok := decls["example.com/app/handlers.StorePost"]; ok {
+		t.Error("StorePost is only input but was declared")
+	}
+
+	for name, want := range map[string]string{
+		// Converted constants count, and repeated values appear once.
+		"example.com/app/shapes.Kind": `"a" | "b"`,
+		// A generic embedded struct is inlined; clashing names are dropped;
+		// the output shape of Address isn't the input one.
+		"example.com/app/shapes.Place":   "{ id: number, address: example.com/app/shapes.Address }",
+		"example.com/app/shapes.Address": "{ street: string, city: string }",
+		// Recursion stops at the repeat.
+		"example.com/app/shapes.Forest": "{ tree: { value: string, children: (unknown | null)[] }, loop: example.com/app/shapes.Loop }",
+		"example.com/app/shapes.Loop":   "{ b?: number, a: number }",
+	} {
+		if got := plain(decls[name].Type); got != want {
+			t.Errorf("%s = %s, want %s", name, got, want)
+		}
+	}
+	if got, want := plain(types.Requests["example.com/app/shapes.Save"]), "{ street?: string, city?: string }"; got != want {
+		t.Errorf("Save's request = %s, want %s", got, want)
 	}
 }
 
@@ -89,5 +111,44 @@ func TestTypesRejectsTwoTypesOfOneName(t *testing.T) {
 	write("a.go", "package clash\n\n//wayfinder:type\ntype A struct{}\n\n//wayfinder:type\n//wayfinder:rename A\ntype B struct{}\n")
 	if _, err := source.Open(dir).Types(); err == nil {
 		t.Error("two types named A in one package were accepted")
+	}
+}
+
+func TestTypesChecksWhatTheSourceCantShow(t *testing.T) {
+	for name, tt := range map[string]struct {
+		source string
+		shared string
+		fails  bool
+	}{
+		"a Record hiding TypeScript's": {
+			source: "package app\n\nimport \"go.laravel.com/web\"\n\n//wayfinder:type\ntype Record struct{}\n\nfunc Show(*web.Request) *web.Response { return nil }\n",
+			fails:  true,
+		},
+		"a File no type of its namespace uses": {
+			source: "package app\n\n//wayfinder:type\ntype File struct{ Name string }\n",
+		},
+		"a middleware that shares nothing": {
+			source: "package app\n\nimport \"go.laravel.com/inertia\"\n\nvar m = inertia.Middleware{ErrorPage: \"Error\"}\n",
+		},
+		"a middleware whose Share the source doesn't show": {
+			source: "package app\n\nimport \"go.laravel.com/inertia\"\n\ntype s struct{}\n\nfunc (s) share() {}\n\nvar m = inertia.Middleware{Share: s{}.share}\n",
+			shared: "Record<string, unknown>",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for file, content := range map[string]string{"go.mod": "module example.com/app\n", "app.go": tt.source} {
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			types, err := source.Open(dir).Types()
+			if (err != nil) != tt.fails {
+				t.Fatalf("Types() error = %v, want failure %t", err, tt.fails)
+			}
+			if types.Shared != tt.shared {
+				t.Errorf("shared = %q, want %q", types.Shared, tt.shared)
+			}
+		})
 	}
 }

@@ -2,11 +2,13 @@ package source
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,6 +34,8 @@ type Types struct {
 	// Requests maps a handler, such as app/handlers/settings.Profile.Update,
 	// to the type of the input it decodes.
 	Requests map[string]string
+	// Handlers lists every function that takes a *web.Request.
+	Handlers []string
 }
 
 // Page is an Inertia component and the type of the props it receives.
@@ -55,6 +59,9 @@ type analysis struct {
 	m     *Module
 	decls map[typeKey]*declState
 	order []typeKey
+	// expanding holds the types being written inline.
+	expanding map[typeKey]bool
+	errs      []error
 }
 
 // inputMethods are the generic *web.Request methods that decode input.
@@ -65,7 +72,7 @@ var intoMethods = []string{"ValidateInto", "QueryInto", "BindInto", "JSONInto"}
 
 // Types reads the module's packages and returns their TypeScript.
 func (m *Module) Types() (Types, error) {
-	a := &analysis{m: m, decls: map[typeKey]*declState{}}
+	a := &analysis{m: m, decls: map[typeKey]*declState{}, expanding: map[typeKey]bool{}}
 	out := Types{Requests: map[string]string{}}
 	var forwards []forward
 	var shares []share
@@ -88,6 +95,9 @@ func (m *Module) Types() (Types, error) {
 				f := fnScope{s: s, typ: fn.Type, body: fn.Body, recv: fn.Recv}
 				see := path + "." + qualifiedName(fn)
 				a.methodRoots(s, fn)
+				if takesRequest(file, fn) {
+					out.Handlers = append(out.Handlers, see)
+				}
 				if request := a.bodyRoots(f, fn.Body); request != "" {
 					out.Requests[see] = request
 				}
@@ -113,11 +123,77 @@ func (m *Module) Types() (Types, error) {
 	})
 	for i := 1; i < len(out.Decls); i++ {
 		if x, y := out.Decls[i-1], out.Decls[i]; x.ImportPath == y.ImportPath && x.Name == y.Name {
-			return out, fmt.Errorf("two types in %s would both be %s in TypeScript: give one of them another name with %s", x.ImportPath, x.Name, strings.TrimSpace(renameDirective))
+			a.errs = append(a.errs, fmt.Errorf("two types in %s would both be %s in TypeScript: give one of them another name with %s", x.ImportPath, x.Name, strings.TrimSpace(renameDirective)))
+		}
+	}
+	a.errs = append(a.errs, shadowing(out)...)
+
+	return out, errors.Join(a.errs...)
+}
+
+// takesRequest reports whether fn's only parameter is a *web.Request.
+func takesRequest(file *ast.File, fn *ast.FuncDecl) bool {
+	params := fn.Type.Params.List
+	if len(params) != 1 {
+		return false
+	}
+	star, ok := params[0].Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := star.X.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Request" {
+		return false
+	}
+	ident, ok := sel.X.(*ast.Ident)
+
+	return ok && importPathOf(file, ident.Name) == webPackage
+}
+
+// handlerPackage is the import path of a handler such as app/handlers.Show.
+func handlerPackage(handler string) string {
+	slash := strings.LastIndexByte(handler, '/')
+	if dot := strings.IndexByte(handler[slash+1:], '.'); dot >= 0 {
+		return handler[:slash+1+dot]
+	}
+
+	return handler
+}
+
+// shadowed are the TypeScript globals generated types use.
+var shadowed = regexp.MustCompile(`(^|[^.\w$])(Record|File)\b`)
+
+// shadowing rejects a type named Record or File whose namespace, or one
+// within it, uses the global of that name, which the type would hide.
+func shadowing(t Types) []error {
+	var errs []error
+	for _, d := range t.Decls {
+		if d.Name != "Record" && d.Name != "File" {
+			continue
+		}
+		within := func(path string) bool { return path == d.ImportPath || strings.HasPrefix(path, d.ImportPath+"/") }
+		uses := func(ts string) bool {
+			for _, m := range shadowed.FindAllStringSubmatch(Refs(ts, func(string, string) string { return "" }), -1) {
+				if m[2] == d.Name {
+					return true
+				}
+			}
+
+			return false
+		}
+		used := slices.ContainsFunc(t.Decls, func(o Decl) bool { return within(o.ImportPath) && uses(o.Type) })
+		// A handler's Request is in its package's namespace, and is a Record
+		// when the handler decodes no input.
+		for handler, request := range t.Requests {
+			used = used || within(handlerPackage(handler)) && uses(request)
+		}
+		used = used || d.Name == "Record" && slices.ContainsFunc(t.Handlers, func(h string) bool { return within(handlerPackage(h)) })
+		if used {
+			errs = append(errs, fmt.Errorf("%s.%s would hide TypeScript's %s in its namespace: give it another name with %s", d.ImportPath, d.Name, d.Name, strings.TrimSpace(renameDirective)))
 		}
 	}
 
-	return out, nil
+	return errs
 }
 
 // packagePaths lists the import paths of the module's packages, leaving out
@@ -216,7 +292,7 @@ func (a *analysis) bodyRoots(f fnScope, body ast.Node) string {
 			a.genericRoot(f, node.X, node.Indices, modelName, input)
 		case *ast.CallExpr:
 			sel, ok := node.Fun.(*ast.SelectorExpr)
-			if !ok || !slices.Contains(intoMethods, sel.Sel.Name) || len(node.Args) == 0 || a.isPackage(f.s, sel.X) {
+			if !ok || !slices.Contains(intoMethods, sel.Sel.Name) || len(node.Args) == 0 || !a.isRequest(f, sel.X) {
 				return true
 			}
 			if ref, ok := node.Args[0].(*ast.UnaryExpr); ok && ref.Op == token.AND {
@@ -244,16 +320,24 @@ func (a *analysis) genericRoot(f fnScope, x ast.Expr, args []ast.Expr, modelName
 
 		return
 	}
-	if slices.Contains(inputMethods, sel.Sel.Name) && !a.isPackage(f.s, sel.X) && len(args) == 1 {
+	if slices.Contains(inputMethods, sel.Sel.Name) && len(args) == 1 && a.isRequest(f, sel.X) {
 		input(f.s, args[0])
 	}
 }
 
-// isPackage reports whether expr names an imported package.
-func (a *analysis) isPackage(s scope, expr ast.Expr) bool {
-	ident, ok := expr.(*ast.Ident)
+// isRequest reports whether expr is a *web.Request.
+func (a *analysis) isRequest(f fnScope, expr ast.Expr) bool {
+	t, ok := a.goType(f, expr, 0)
+	if !ok || t.expr == nil {
+		return false
+	}
+	sel, ok := deref(t.expr).(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Request" {
+		return false
+	}
+	ident, ok := sel.X.(*ast.Ident)
 
-	return ok && importPathOf(s.file, ident.Name) != ""
+	return ok && importPathOf(t.s.file, ident.Name) == webPackage
 }
 
 // required returns the JSON names of the fields an input type's Rules
@@ -578,6 +662,9 @@ func (a *analysis) results(f fnScope, call *ast.CallExpr, depth int) []typed {
 			if path := importPathOf(f.s.file, ident.Name); path != "" {
 				return a.packageResults(f, path, fn.Sel.Name, typeArgs)
 			}
+		}
+		if len(typeArgs) == 1 && slices.Contains(inputMethods, fn.Sel.Name) && a.isRequest(f, fn.X) {
+			return []typed{{expr: typeArgs[0], s: f.s}}
 		}
 		t, ok := a.goType(f, fn.X, depth+1)
 		if !ok {
@@ -1045,6 +1132,7 @@ type share struct {
 	key       string
 	value     ast.Expr
 	allErrors bool
+	unknown   bool
 }
 
 // shares returns the props body shares with every page.
@@ -1061,7 +1149,8 @@ func (a *analysis) shares(f fnScope, body ast.Node) []share {
 			if !ok || sel.Sel.Name != "Middleware" || !isIdent(sel.X, inertiaName) {
 				return true
 			}
-			var found share
+			found := share{f: f}
+			shares := false
 			for _, elt := range node.Elts {
 				kv, ok := elt.(*ast.KeyValueExpr)
 				if !ok {
@@ -1069,12 +1158,17 @@ func (a *analysis) shares(f fnScope, body ast.Node) []share {
 				}
 				switch {
 				case isIdent(kv.Key, "Share"):
+					shares = !isIdent(kv.Value, "nil")
 					found.f, found.lits = a.shareFunc(f, kv.Value)
 				case isIdent(kv.Key, "AllErrors"):
 					found.allErrors = isIdent(kv.Value, "true")
 				}
 			}
-			out = append(out, found)
+			// A Share function the source doesn't show shares some props.
+			found.unknown = shares && found.lits == nil
+			if shares || found.allErrors {
+				out = append(out, found)
+			}
 		case *ast.CallExpr:
 			sel, ok := node.Fun.(*ast.SelectorExpr)
 			if !ok || sel.Sel.Name != "Share" || !isIdent(sel.X, inertiaName) || len(node.Args) != 3 {
@@ -1144,9 +1238,10 @@ func (a *analysis) sharedProps(shares []share) (string, bool) {
 		return "", false
 	}
 	root := &propEntry{}
-	allErrors := false
+	allErrors, unknown := false, false
 	for _, sh := range shares {
 		allErrors = allErrors || sh.allErrors
+		unknown = unknown || sh.unknown
 		for _, lit := range sh.lits {
 			a.addProps(sh.f, root, lit)
 		}
@@ -1158,7 +1253,15 @@ func (a *analysis) sharedProps(shares []share) (string, bool) {
 		}
 	}
 
-	return root.String(), allErrors
+	shared := root.String()
+	switch {
+	case unknown && len(root.children) == 0:
+		shared = "Record<string, unknown>"
+	case unknown:
+		shared += " & Record<string, unknown>"
+	}
+
+	return shared, allErrors
 }
 
 // channels returns the broadcast channels fn authorizes on a
