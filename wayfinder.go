@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/internal/wayfinder"
 	"go.laravel.com/internal/wayfinder/source"
+	"go.laravel.com/str"
 )
 
 // wayfinderGenerateCommand writes typed TypeScript functions for the
@@ -58,22 +59,23 @@ func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) er
 	if err != nil {
 		return err
 	}
+	count := len(changes.Written) + len(changes.Removed)
 	if !w.check {
-		c.Info("[Wayfinder] Generated TypeScript in " + base)
+		c.Successf("Updated %d TypeScript %s in `%s`.", count, str.Plural("file", count), base)
 
 		return nil
 	}
-	if len(changes.Written)+len(changes.Removed) == 0 {
-		c.Info("[Wayfinder] The TypeScript in " + base + " is up to date.")
+	if count == 0 {
+		c.Successf("The TypeScript in `%s` is up to date.", base)
 
 		return nil
 	}
-	lines := []string{"[Wayfinder] The TypeScript in " + base + " is out of date, so run wayfinder:generate:"}
+	lines := []string{"The TypeScript in `" + base + "` is out of date, so run `wayfinder:generate`:"}
 	for _, p := range changes.Written {
-		lines = append(lines, "  "+p+" is out of date")
+		lines = append(lines, "  `"+p+"` is out of date")
 	}
 	for _, p := range changes.Removed {
-		lines = append(lines, "  "+p+" is no longer generated")
+		lines = append(lines, "  `"+p+"` is no longer generated")
 	}
 	c.Error(strings.Join(lines, "\n"))
 
@@ -115,6 +117,7 @@ func (a *App) refreshWayfinder(c *console.Console) {
 	case err != nil:
 		c.Warnf("Wayfinder couldn't update `%s`: %v", base, err)
 	case len(changes.Written)+len(changes.Removed) > 0:
-		c.Infof("Updated %d TypeScript files in `%s`.", len(changes.Written)+len(changes.Removed), base)
+		count := len(changes.Written) + len(changes.Removed)
+		c.Infof("Updated %d TypeScript %s in `%s`.", count, str.Plural("file", count), base)
 	}
 }
