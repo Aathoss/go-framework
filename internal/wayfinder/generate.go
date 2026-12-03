@@ -187,7 +187,8 @@ func (e *emitter) commonImports(routes []Route, p string) {
 }
 
 // content returns a file's text after its imports, with the default export
-// of a named routes file, which also gathers the named routes beneath it.
+// of a named routes file, which also gathers the named routes beneath it. It
+// adds the imports of those routes to the file.
 func (e *emitter) content(p string) string {
 	f := e.files[p]
 	content := slices.Clone(f.content)
@@ -318,57 +319,19 @@ func barrels(files map[string]string) map[string]string {
 // write writes files under base, rewriting only changed ones, then deletes
 // the other files there.
 func write(base string, files map[string]string) (err error) {
-	// #nosec G301 -- the frontend build and editors read the generated sources.
-	if err := os.MkdirAll(base, 0o755); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(base)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-
 	paths := make([]string, 0, len(files))
 	for p := range files {
+		if !filepath.IsLocal(p) {
+			return fmt.Errorf("writing %s: path escapes the output directory", p)
+		}
 		paths = append(paths, p)
 	}
 	slices.Sort(paths)
 
-	// Each top-level directory gets a root of its own, which follows a
-	// symlinked directory, as PHP Wayfinder does.
-	roots := map[string]*os.Root{}
-	defer func() {
-		for _, r := range roots {
-			err = errors.Join(err, r.Close())
-		}
-	}()
-	rootOf := func(p string) (*os.Root, string) {
-		top, rest, nested := strings.Cut(p, "/")
-		if !nested {
-			return root, p
-		}
-
-		return roots[top], rest
-	}
-	for _, p := range paths {
-		top, _, nested := strings.Cut(p, "/")
-		if !nested || roots[top] != nil {
-			continue
-		}
-		dir := filepath.Join(base, top)
-		// #nosec G301 -- the frontend build and editors read the generated sources.
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
-		if roots[top], err = os.OpenRoot(dir); err != nil {
-			return err
-		}
-	}
-
 	// Files are independent, so they are written in parallel, unless two are
-	// one file on a case-insensitive disk and the last must win.
+	// one file and the last must win, as on a case-insensitive disk.
 	count := runtime.GOMAXPROCS(0)
-	if differOnlyInCase(paths) {
+	if shareAFile(paths) {
 		count = 1
 	}
 	errs := make([]error, len(paths))
@@ -377,9 +340,10 @@ func write(base string, files map[string]string) (err error) {
 	for range count {
 		workers.Go(func() {
 			for i := range next {
-				r, name := rootOf(paths[i])
-				if err := writeIfChanged(r, name, []byte(files[paths[i]])); err != nil {
-					errs[i] = fmt.Errorf("writing %s: %w", filepath.Join(base, paths[i]), err)
+				// Writing by path follows symlinked directories, as PHP's put does.
+				name := filepath.Join(base, filepath.FromSlash(paths[i]))
+				if err := writeIfChanged(name, []byte(files[paths[i]])); err != nil {
+					errs[i] = fmt.Errorf("writing %s: %w", name, err)
 				}
 			}
 		})
@@ -393,60 +357,62 @@ func write(base string, files map[string]string) (err error) {
 		return err
 	}
 
-	written := map[string]map[string]bool{"": {}}
+	written := make(map[string]bool, len(paths))
 	for _, p := range paths {
-		written[""][p] = true
-		if top, rest, nested := strings.Cut(p, "/"); nested {
-			if written[top] == nil {
-				written[top] = map[string]bool{}
-			}
-			written[top][rest] = true
-		}
+		written[path.Clean(p)] = true
 	}
-	// A symlinked directory is pruned through its own root, since the walk
-	// from base doesn't follow it.
-	for top, r := range roots {
-		if _, err := prune(r, written[top]); err != nil {
-			return fmt.Errorf("pruning %s: %w", filepath.Join(base, top), err)
-		}
+	// Pruning doesn't follow symlinks, as PHP's allFiles doesn't, so it never
+	// deletes files outside base.
+	// #nosec G301 -- the frontend build and editors read the generated sources.
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		return err
 	}
-	if _, err := prune(root, written[""]); err != nil {
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+
+	if err := prune(root, written); err != nil {
 		return fmt.Errorf("pruning %s: %w", base, err)
 	}
 
 	return nil
 }
 
-func differOnlyInCase(paths []string) bool {
+// shareAFile reports whether two paths name one file, after cleaning or on a
+// case-insensitive disk.
+func shareAFile(paths []string) bool {
 	seen := make(map[string]bool, len(paths))
 	for _, p := range paths {
-		lower := strings.ToLower(p)
-		if seen[lower] {
+		key := strings.ToLower(path.Clean(p))
+		if seen[key] {
 			return true
 		}
-		seen[lower] = true
+		seen[key] = true
 	}
 
 	return false
 }
 
-func writeIfChanged(root *os.Root, name string, content []byte) error {
-	if info, err := root.Stat(name); err == nil && info.Size() == int64(len(content)) {
-		if existing, err := root.ReadFile(name); err == nil && bytes.Equal(existing, content) {
+func writeIfChanged(name string, content []byte) error {
+	if info, err := os.Stat(name); err == nil && info.Size() == int64(len(content)) {
+		if existing, err := os.ReadFile(name); err == nil && bytes.Equal(existing, content) {
 			return nil
 		}
 	}
 	// #nosec G301 -- the frontend build and editors read the generated sources.
-	if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		return err
 	}
 
-	return root.WriteFile(name, content, 0o644)
+	// #nosec G306 -- the frontend build and editors read the generated sources.
+	return os.WriteFile(name, content, 0o644)
 }
 
 // prune deletes unwritten files and empty directories in root, keeping
-// dotfiles and directory symlinks as PHP does, and reports if root is empty.
-func prune(root *os.Root, written map[string]bool) (bool, error) {
+// dotfiles and directory symlinks as PHP does.
+func prune(root *os.Root, written map[string]bool) error {
 	err := fs.WalkDir(root.FS(), ".", func(p string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -465,10 +431,11 @@ func prune(root *os.Root, written map[string]bool) (bool, error) {
 		return root.Remove(p)
 	})
 	if err != nil {
-		return false, err
+		return err
 	}
+	_, err = pruneEmpty(root, ".")
 
-	return pruneEmpty(root, ".")
+	return err
 }
 
 // linksToDirectory reports whether entry is a symlink to a directory, or to

@@ -147,8 +147,19 @@ func TestGenerateFollowsSymlinkedOutputAndKeepsLinkedDirectories(t *testing.T) {
 	if err := os.Symlink(kept, filepath.Join(shared, "linked")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Symlink(kept, filepath.Join(shared, "admin")); err != nil {
+		t.Fatal(err)
+	}
+	userFile := filepath.Join(shared, "user-file.ts")
+	if err := os.WriteFile(userFile, []byte("export {}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
-	routes := []Route{{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: []Verb{NewVerb("get"), NewVerb("head")}}}
+	verbs := []Verb{NewVerb("get"), NewVerb("head")}
+	routes := []Route{
+		{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: verbs},
+		{Controller: `\Closure`, Method: "__invoke", Name: "admin.users", URI: "/admin/users", Verbs: verbs},
+	}
 	if err := Generate(routes, Options{Base: base}); err != nil {
 		t.Fatal(err)
 	}
@@ -156,8 +167,35 @@ func TestGenerateFollowsSymlinkedOutputAndKeepsLinkedDirectories(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(shared, "index.ts")); err != nil {
 		t.Errorf("routes/index.ts wasn't written through the symlink: %v", err)
 	}
+	if _, err := os.Stat(filepath.Join(kept, "index.ts")); err != nil {
+		t.Errorf("routes/admin/index.ts wasn't written through the nested symlink: %v", err)
+	}
+	if _, err := os.Stat(userFile); err != nil {
+		t.Errorf("a file behind the symlinked directory was pruned: %v", err)
+	}
 	if _, err := os.Lstat(filepath.Join(shared, "linked")); err != nil {
 		t.Errorf("the symlinked directory was deleted: %v", err)
+	}
+}
+
+func TestGenerateWritesTheBarrelLastWhenTwoPathsNameOneFile(t *testing.T) {
+	// a..b.c's file is routes/a//b/index.ts, which is also routes/a/b's barrel.
+	routes := []Route{
+		{Controller: `\Closure`, Method: "__invoke", Name: "a..b.c", URI: "/c", Verbs: []Verb{NewVerb("get")}},
+	}
+	want := Render(routes, Options{})["routes/a/b/index.ts"]
+	for range 20 {
+		base := t.TempDir()
+		if err := Generate(routes, Options{Base: base}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(filepath.Join(base, "routes", "a", "b", "index.ts"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != want {
+			t.Fatalf("routes/a/b/index.ts = %q, want the barrel %q", got, want)
+		}
 	}
 }
 
