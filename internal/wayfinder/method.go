@@ -20,10 +20,13 @@ type routeMethod struct {
 	argTypes                           []string
 	// doc is the docblock above each of the route's functions.
 	doc string
+	// components are the Inertia components the route's handler renders,
+	// when its definition names them.
+	components []string
 }
 
 func newRouteMethod(route Route, withForm, named bool, related []Route, tmpKey *string) *routeMethod {
-	m := &routeMethod{route: route, withForm: withForm, named: named, related: related}
+	m := &routeMethod{route: route, withForm: withForm, named: named, related: related, components: route.Components}
 	m.name = SafeMethod(m.jsMethod(route), "Method")
 	if tmpKey != nil {
 		m.name = m.tmpMethod(route, *tmpKey)
@@ -84,7 +87,7 @@ func (m *routeMethod) controllerMethod() string {
 	for _, verb := range m.route.Verbs {
 		parts = append(parts, m.verbMethod(verb))
 	}
-	parts = append(parts, "")
+	parts = append(parts, m.withComponent(""))
 	if m.withForm {
 		parts = append(parts, m.formVariant())
 		for _, verb := range m.route.Verbs {
@@ -93,7 +96,11 @@ func (m *routeMethod) controllerMethod() string {
 	} else {
 		parts = append(parts, "")
 	}
-	parts = append(parts, "")
+	if m.withForm {
+		parts = append(parts, m.withComponent("Form"))
+	} else {
+		parts = append(parts, "")
+	}
 	if m.withForm {
 		parts = append(parts, m.name+".form = "+m.name+"Form")
 	} else {
@@ -240,6 +247,19 @@ func (m *routeMethod) definition() string {
 	def := object{satisfies: "RouteDefinition<" + list + ">"}
 	def.value("methods", list)
 	def.set(pair{key: "url", value: m.route.URI, quoted: true, hasValue: true})
+	switch len(m.components) {
+	case 0:
+	case 1:
+		def.set(pair{key: "component", value: m.components[0], quoted: true, hasValue: true})
+		def.satisfies = "RouteDefinition<" + list + ", string>"
+	default:
+		entries := make([]string, len(m.components))
+		for i, c := range m.components {
+			entries[i] = pair{key: c, value: c, quoted: true, hasValue: true}.entry(true)
+		}
+		def.value("component", "{ "+strings.Join(entries, ", ")+" }")
+		def.satisfies = "RouteDefinition<" + list + ", Record<string, string>>"
+	}
 
 	return m.name + ".definition = " + def.String()
 }
@@ -344,6 +364,40 @@ func (m *routeMethod) formFunction(verb Verb) *arrow {
 	body.set(pair{key: "method", value: verb.FormSafe, quoted: true, hasValue: true})
 
 	return &arrow{args: m.args(), returnType: `RouteFormDefinition<"` + verb.FormSafe + `">`, body: body.String()}
+}
+
+// withComponent returns the withComponent variant of the route's function,
+// or of its form variant when suffix is Form, which adds the component the
+// route renders, as PHP Wayfinder writes it when the definition names it.
+func (m *routeMethod) withComponent(suffix string) string {
+	if len(m.components) == 0 {
+		return ""
+	}
+	var args []argument
+	component := "component: " + quote(m.components[0])
+	if len(m.components) > 1 {
+		quoted := make([]string, len(m.components))
+		for i, c := range m.components {
+			quoted[i] = quote(c)
+		}
+		args = append(args, argument{"component", []string{strings.Join(quoted, " | ")}, false})
+		component = "component"
+	}
+	args = append(args, m.args()...)
+
+	var call []string
+	if m.hasParameters() {
+		call = append(call, m.argsParam)
+	}
+	switch verb := m.route.Verbs[0]; {
+	case suffix == "" || verb.FormSafe == verb.Actual:
+		call = append(call, m.optionsParam)
+	default:
+		call = append(call, `formSafeOptions("`+strings.ToLower(verb.Actual)+`", `+m.optionsParam+")")
+	}
+	fn := arrow{args: args, body: "{ ..." + m.name + suffix + "(" + strings.Join(call, ", ") + "), " + component + " }"}
+
+	return m.doc + m.name + suffix + ".withComponent = " + fn.String()
 }
 
 func (m *routeMethod) formVariant() string {

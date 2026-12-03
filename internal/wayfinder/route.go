@@ -28,6 +28,9 @@ type Route struct {
 	URI        string      `json:"uri"`
 	Verbs      []Verb      `json:"verbs"`
 	Parameters []Parameter `json:"parameters"`
+	// Components are the Inertia components the handler renders, which the
+	// route's definition names when Options.InertiaComponent is set.
+	Components []string `json:"components,omitempty"`
 }
 
 // Verb is an HTTP method the route answers and the one an HTML form sends

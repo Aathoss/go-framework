@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+
+	"go.laravel.com/internal/wayfinder/source"
 )
 
 // The fixture holds the route values that PHP Wayfinder's next branch
@@ -364,5 +366,37 @@ func BenchmarkGenerate(b *testing.B) {
 		if _, err := Generate(routes, Options{Base: b.TempDir()}); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestRenderNamesTheInertiaComponents(t *testing.T) {
+	routes := []Route{
+		{See: "app/handlers.Dashboard", Controller: "app/handlers.Dashboard", HasController: true, Namespace: "app.handlers", Method: "dashboard", URI: "/dashboard", Verbs: []Verb{NewVerb("get"), NewVerb("head")}},
+		{See: "app/handlers.Conditional", Controller: "app/handlers.Conditional", HasController: true, Namespace: "app.handlers", Method: "conditional", URI: "/conditional", Verbs: []Verb{NewVerb("get"), NewVerb("head")}},
+	}
+	pages := []source.Page{
+		{Component: "Dashboard", See: "app/handlers.Dashboard"},
+		{Component: "Conditional/Authenticated", See: "app/handlers.Conditional"},
+		{Component: "Conditional/Guest", See: "app/handlers.Conditional"},
+		{Component: "Conditional/Guest", See: "app/handlers.Conditional"},
+	}
+	// The lines PHP Wayfinder next writes with WAYFINDER_GENERATE_INERTIA_COMPONENT.
+	want := []string{
+		"    component: \"Dashboard\",\n} satisfies RouteDefinition<[\"get\",\"head\"], string>",
+		`dashboard.withComponent = (options?: RouteQueryOptions) => ({ ...dashboard(options), component: "Dashboard" })`,
+		`dashboardForm.withComponent = (options?: RouteQueryOptions) => ({ ...dashboardForm(options), component: "Dashboard" })`,
+		"    component: { \"Conditional/Authenticated\": \"Conditional/Authenticated\", \"Conditional/Guest\": \"Conditional/Guest\" },\n} satisfies RouteDefinition<[\"get\",\"head\"], Record<string, string>>",
+		`conditional.withComponent = (component: "Conditional/Authenticated" | "Conditional/Guest", options?: RouteQueryOptions) => ({ ...conditional(options), component })`,
+		`conditionalForm.withComponent = (component: "Conditional/Authenticated" | "Conditional/Guest", options?: RouteQueryOptions) => ({ ...conditionalForm(options), component })`,
+	}
+
+	file := Render(routes, Options{InertiaComponent: true, Types: source.Types{Pages: pages}})["app/handlers.ts"]
+	for _, line := range want {
+		if !strings.Contains(file, line) {
+			t.Errorf("app/handlers.ts is missing %q:\n%s", line, file)
+		}
+	}
+	if file := Render(routes, Options{Types: source.Types{Pages: pages}})["app/handlers.ts"]; strings.Contains(file, "component") {
+		t.Errorf("app/handlers.ts names a component without InertiaComponent:\n%s", file)
 	}
 }

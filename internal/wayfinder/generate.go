@@ -32,6 +32,9 @@ type Options struct {
 	SkipRoutes  bool
 	// SkipForms leaves out the .form variants for HTML forms.
 	SkipForms bool
+	// InertiaComponent names the Inertia components a route renders, from
+	// Types.Pages, in its definition and a withComponent variant.
+	InertiaComponent bool
 	// Types is what the application's source tells about its types, its
 	// Inertia pages, and its broadcasting.
 	Types source.Types
@@ -54,6 +57,9 @@ func Generate(routes []Route, options Options) (Changes, error) {
 
 // Render returns the generated files, keyed by their path under Base.
 func Render(routes []Route, options Options) map[string]string {
+	if options.InertiaComponent {
+		routes = withComponents(routes, options.Types.Pages)
+	}
 	e := &emitter{withForm: !options.SkipForms, files: map[string]*result{}}
 	if !options.SkipActions {
 		e.controllers(routes)
@@ -74,6 +80,23 @@ func Render(routes []Route, options Options) map[string]string {
 	}
 
 	return files
+}
+
+// withComponents returns routes with the components their handlers render,
+// in the order the handlers render them.
+func withComponents(routes []Route, pages []source.Page) []Route {
+	byHandler := map[string][]string{}
+	for _, p := range pages {
+		if !slices.Contains(byHandler[p.See], p.Component) {
+			byHandler[p.See] = append(byHandler[p.See], p.Component)
+		}
+	}
+	out := slices.Clone(routes)
+	for i := range out {
+		out[i].Components = byHandler[handlerKey(out[i].See)]
+	}
+
+	return out
 }
 
 // result is one generated file, as PHP Wayfinder's Routes converter
