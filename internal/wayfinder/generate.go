@@ -689,17 +689,30 @@ func writeFile(name, content string) (err error) {
 }
 
 // createTemp creates a new temporary file next to name, as a dotfile, which
-// a run's prune skips. It's created readable, so it needs no chmod once
-// written.
+// a run's prune skips, readable by everyone whatever the umask.
 func createTemp(name string) (*os.File, error) {
 	dir := filepath.Dir(name)
 	for {
 		tmp := filepath.Join(dir, ".wayfinder-"+strconv.FormatUint(rand.Uint64(), 36))
 		// #nosec G302 G304 -- the frontend build and editors read the generated sources.
 		f, err := os.OpenFile(tmp, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
-		if !errors.Is(err, fs.ErrExist) {
-			return f, err
+		if errors.Is(err, fs.ErrExist) {
+			continue
 		}
+		if err != nil {
+			return nil, err
+		}
+		// The umask may have taken the mode away, and the frontend build may
+		// run as another user.
+		// #nosec G302 -- the frontend build and editors read the generated sources.
+		if err := f.Chmod(0o644); err != nil {
+			_ = f.Close()
+			_ = os.Remove(tmp)
+
+			return nil, err
+		}
+
+		return f, nil
 	}
 }
 
