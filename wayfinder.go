@@ -60,13 +60,13 @@ func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) er
 		return err
 	}
 	count := len(changes.Written) + len(changes.Removed)
-	if !w.check {
-		c.Successf("Updated %d TypeScript %s in `%s`.", count, str.Plural("file", count), base)
+	if count == 0 {
+		c.Successf("The TypeScript in `%s` is up to date.", base)
 
 		return nil
 	}
-	if count == 0 {
-		c.Successf("The TypeScript in `%s` is up to date.", base)
+	if !w.check {
+		c.Successf("Updated %d TypeScript %s in `%s`.", count, str.Plural("file", count), base)
 
 		return nil
 	}
