@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"go.laravel.com/web"
+
+	"go.laravel.com/internal/wayfinder/source"
 )
 
 func TestConvert(t *testing.T) {
@@ -15,7 +17,7 @@ func TestConvert(t *testing.T) {
 		{URI: "/hook", Handler: "app/routes.Web.func2.1"},
 		{URI: "/pages", Methods: []string{"GET"}, Handler: "app/handlers.Pages.Index"},
 		{URI: "/raw", Handler: "http.HandlerFunc", Standard: true},
-	}, "http://localhost", t.TempDir())
+	}, "http://localhost", source.Open(t.TempDir()))
 
 	if len(routes) != 5 {
 		t.Fatalf("convert kept %d routes, want 5 without the fallback", len(routes))
@@ -84,7 +86,7 @@ func TestConvertAddsTheAppURLPortToDomains(t *testing.T) {
 	routes := Convert([]web.Route{
 		{Domain: "{team}.example.test", URI: "/home", Methods: []string{"GET"}, Handler: "app/routes.Web.func1"},
 		{Domain: "api.example.test:9000", URI: "/ping", Methods: []string{"GET"}, Handler: "app/routes.Web.func2"},
-	}, "http://localhost:8000", t.TempDir())
+	}, "http://localhost:8000", source.Open(t.TempDir()))
 
 	if got, want := routes[0].URI, "//{team}.example.test:8000/home"; got != want {
 		t.Errorf("URI = %q, want %q", got, want)
@@ -100,7 +102,7 @@ func TestConvertListsDomainRoutesFirst(t *testing.T) {
 		{URI: "/b", Name: "b", Domain: "{team}.example.com"},
 		{URI: "/c", Name: "c"},
 		{URI: "/d", Name: "d", Domain: "admin.example.com"},
-	}, "http://localhost", t.TempDir())
+	}, "http://localhost", source.Open(t.TempDir()))
 
 	var names []string
 	for _, route := range routes {

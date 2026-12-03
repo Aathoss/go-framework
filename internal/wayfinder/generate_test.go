@@ -14,7 +14,9 @@ import (
 
 // The fixture holds the route values that PHP Wayfinder's next branch
 // computes for its workbench, and the files it generates from them, with
-// and without form variants. Its barrels list entries by name.
+// and without form variants. Its barrels list entries by name. It holds no
+// types, so types.d.ts, which only lists the handlers' requests here, is
+// left out.
 func TestGenerateMatchesPHPWayfinder(t *testing.T) {
 	var routes []Route
 	data, err := os.ReadFile(filepath.Join("testdata", "next", "routes.json"))
@@ -35,7 +37,7 @@ func TestGenerateMatchesPHPWayfinder(t *testing.T) {
 			if err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
 				t.Fatal(err)
 			}
-			compareTrees(t, readTree(t, expected), readTree(t, base))
+			compareTrees(t, readTree(t, expected), withoutTypes(readTree(t, base)))
 
 			// A second run must rewrite a file changed to text of the same size.
 			for name, content := range readTree(t, base) {
@@ -48,9 +50,15 @@ func TestGenerateMatchesPHPWayfinder(t *testing.T) {
 			if err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
 				t.Fatal(err)
 			}
-			compareTrees(t, readTree(t, expected), readTree(t, base))
+			compareTrees(t, readTree(t, expected), withoutTypes(readTree(t, base)))
 		})
 	}
+}
+
+func withoutTypes(tree map[string]string) map[string]string {
+	delete(tree, "types.d.ts")
+
+	return tree
 }
 
 func compareTrees(t *testing.T, want, got map[string]string) {

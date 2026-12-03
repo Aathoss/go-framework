@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"go.laravel.com/internal/wayfinder/source"
 )
 
 // header starts every generated file except the helper, as PHP Wayfinder
@@ -29,6 +31,14 @@ type Options struct {
 	SkipRoutes  bool
 	// SkipForms leaves out the .form variants for HTML forms.
 	SkipForms bool
+	// Types is what the application's source tells about its types, its
+	// Inertia pages, and its broadcasting.
+	Types source.Types
+	// Env lists the .env file's variables, for vite-env.d.ts.
+	Env []EnvVariable
+	// Echo writes echo-broadcast-events.d.ts for Echo's React and Vue
+	// adapters.
+	Echo bool
 }
 
 // Generate writes the helper and the TypeScript for routes under
@@ -50,6 +60,9 @@ func Render(routes []Route, options Options) map[string]string {
 	files := map[string]string{"index.ts": Helper}
 	for _, p := range e.order {
 		files[p] = header + e.content(p)
+	}
+	for p, content := range renderTypes(routes, options) {
+		files[p] = header + content
 	}
 	for p, content := range barrels(files) {
 		files[p] = header + content

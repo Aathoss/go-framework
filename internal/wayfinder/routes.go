@@ -22,10 +22,10 @@ var anyMethod = []string{"get", "head", "post", "put", "patch", "delete", "optio
 var placeholder = regexp.MustCompile(`\{([^}?.:]+)(\?|\.\.\.)?(?::([^}]+))?\}`)
 
 // Convert describes routes as PHP Wayfinder's Route class does. appURL's
-// path prefixes every URI, and basePath is the module root that @see paths
-// are relative to.
-func Convert(routes []web.Route, appURL, basePath string) []Route {
-	module := source.Open(basePath)
+// path prefixes every URI, and module is the application's source, which
+// @see paths are relative to. Handlers marked //wayfinder:ignore are left
+// out.
+func Convert(routes []web.Route, appURL string, module *source.Module) []Route {
 	prefix, port := urlPath(appURL), urlPort(appURL)
 
 	// Laravel's RouteCollection lists routes with a domain before the rest.
@@ -34,20 +34,26 @@ func Convert(routes []web.Route, appURL, basePath string) []Route {
 		if route.Name == "" && strings.HasSuffix(route.URI, "{fallback...}") {
 			continue
 		}
-		if route.Domain != "" {
-			withDomain = append(withDomain, convertRoute(route, prefix, port, module))
-		} else {
-			without = append(without, convertRoute(route, prefix, port, module))
+		converted, ok := convertRoute(route, prefix, port, module)
+		switch {
+		case !ok:
+		case route.Domain != "":
+			withDomain = append(withDomain, converted)
+		default:
+			without = append(without, converted)
 		}
 	}
 
 	return append(withDomain, without...)
 }
 
-func convertRoute(route web.Route, prefix, port string, module *source.Module) Route {
+func convertRoute(route web.Route, prefix, port string, module *source.Module) (Route, bool) {
 	handler := source.Handler{Path: "[unknown]"}
 	if route.Handler != "" && !route.Standard {
 		handler = module.Handler(route.Handler)
+	}
+	if handler.Ignored {
+		return Route{}, false
 	}
 
 	converted := Route{
@@ -66,14 +72,14 @@ func convertRoute(route web.Route, prefix, port string, module *source.Module) R
 
 	namespace, function, ok := action(route.Handler)
 	if route.Standard || !ok {
-		return converted
+		return converted, true
 	}
 	converted.Controller = route.Handler
 	converted.HasController = true
 	converted.Namespace = namespace
 	converted.Method = lowerCamel(function)
 
-	return converted
+	return converted, true
 }
 
 // action returns the dotted namespace and function of a named handler, such

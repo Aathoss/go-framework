@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/console"
 	"go.laravel.com/internal/wayfinder"
+	"go.laravel.com/internal/wayfinder/source"
 )
 
 // wayfinderGenerateCommand writes typed TypeScript functions for the
@@ -43,12 +44,20 @@ func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) er
 		base = filepath.Join(cfg.App.BasePath, base)
 	}
 
-	routes := wayfinder.Convert(w.app.Routes(), cfg.App.URL, cfg.App.BasePath)
-	err := wayfinder.Generate(routes, wayfinder.Options{
+	module := source.Open(cfg.App.BasePath)
+	types, err := module.Types()
+	if err != nil {
+		return err
+	}
+	routes := wayfinder.Convert(w.app.Routes(), cfg.App.URL, module)
+	err = wayfinder.Generate(routes, wayfinder.Options{
 		Base:        base,
 		SkipActions: w.skipActions,
 		SkipRoutes:  w.skipRoutes,
 		SkipForms:   w.skipForms,
+		Types:       types,
+		Env:         wayfinder.ReadEnv(cfg.App.BasePath),
+		Echo:        wayfinder.UsesEcho(cfg.App.BasePath),
 	})
 	if err != nil {
 		return err

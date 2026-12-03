@@ -88,8 +88,20 @@ func TestGenerate(t *testing.T) {
 			t.Errorf("%s is missing %q:\n%s", file, want, got)
 		}
 	}
-	if entries, _ := os.ReadDir(dir); len(entries) != 3 {
-		t.Errorf("%s holds %v, want only go_laravel_com, routes, and index.ts: standard handlers have no actions", dir, entries)
+	if entries, _ := os.ReadDir(dir); len(entries) != 4 {
+		t.Errorf("%s holds %v, want only go_laravel_com, routes, index.ts, and types.d.ts: standard handlers have no actions", dir, entries)
+	}
+	types := read(t, filepath.Join(dir, "types.d.ts"))
+	for _, want := range []string{
+		"export namespace models {\n",
+		"export type Post = { ID: number, Title: string, Slug: string }",
+		"Posts?: go_laravel_com.internal.wayfinder.testapp.models.Post[]",
+		"export namespace Admin {\n",
+		"export type Request = Record<string, unknown>",
+	} {
+		if !strings.Contains(types, want) {
+			t.Errorf("types.d.ts is missing %q:\n%s", want, types)
+		}
 	}
 
 	routes := read(t, filepath.Join(dir, "routes/index.ts"))
@@ -118,7 +130,7 @@ func TestGeneratePrefixesTheAppURLPath(t *testing.T) {
 func TestGenerateFlags(t *testing.T) {
 	dir := generate(t, "http://localhost", "--skip-actions", "--skip-forms", "--with-form")
 
-	if _, err := os.Stat(filepath.Join(dir, "go_laravel_com")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "go_laravel_com/internal/wayfinder/testapp/handlers")); !os.IsNotExist(err) {
 		t.Errorf("--skip-actions wrote the handlers' files: %v", err)
 	}
 	if posts := read(t, filepath.Join(dir, "routes/posts/index.ts")); strings.Contains(posts, ".form = ") {

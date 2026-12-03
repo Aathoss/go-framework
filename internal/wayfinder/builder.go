@@ -75,9 +75,15 @@ type pair struct {
 	quoted     bool
 	raw        bool
 	hasValue   bool
+	// doc is the @see lines written above the pair.
+	doc []string
 }
 
 func (p pair) String(shorthand bool) string {
+	return docblock(p.doc) + p.entry(shorthand)
+}
+
+func (p pair) entry(shorthand bool) string {
 	key := p.key
 	if !p.raw {
 		key = quoteKey(key)
