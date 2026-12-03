@@ -52,7 +52,8 @@ func (im *imports) add(from string, item importItem) {
 	im.items[from] = append(im.items[from], item)
 }
 
-// get returns the name a file refers to an import by.
+// get returns the name a file refers to an import by. Like PHP's Imports, it
+// panics for a name that wasn't imported.
 func (im *imports) get(name string) string {
 	for _, from := range im.from {
 		for _, item := range im.items[from] {
@@ -62,7 +63,7 @@ func (im *imports) get(name string) string {
 		}
 	}
 
-	return name
+	panic("wayfinder: " + name + " isn't imported")
 }
 
 func (im *imports) lines() []string {

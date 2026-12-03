@@ -17,7 +17,7 @@ func jsonList(values []string) string {
 			b.WriteByte(',')
 		}
 		b.WriteByte('"')
-		encodeJSON(&b, value, false, true)
+		encodeJSON(&b, value)
 		b.WriteByte('"')
 	}
 	b.WriteByte(']')
@@ -25,19 +25,16 @@ func jsonList(values []string) string {
 	return b.String()
 }
 
-// encodeJSON writes a JSON string body as PHP's json_encode does. js selects
-// Laravel 13 Js::from's flags: the HEX_* flags and UNESCAPED_UNICODE.
-func encodeJSON(b *strings.Builder, s string, js, escapeSlashes bool) {
-	hex := js
+// encodeJSON writes a JSON string body as PHP's json_encode does with no
+// flags.
+func encodeJSON(b *strings.Builder, s string) {
 	for _, r := range s {
 		switch {
-		case r == '"' && hex:
-			b.WriteString(`\u0022`)
 		case r == '"':
 			b.WriteString(`\"`)
 		case r == '\\':
 			b.WriteString(`\\`)
-		case r == '/' && escapeSlashes:
+		case r == '/':
 			b.WriteString(`\/`)
 		case r == '\b':
 			b.WriteString(`\b`)
@@ -49,23 +46,10 @@ func encodeJSON(b *strings.Builder, s string, js, escapeSlashes bool) {
 			b.WriteString(`\r`)
 		case r == '\t':
 			b.WriteString(`\t`)
-		case hex && r == '<':
-			b.WriteString(`\u003C`)
-		case hex && r == '>':
-			b.WriteString(`\u003E`)
-		case hex && r == '&':
-			b.WriteString(`\u0026`)
-		case hex && r == '\'':
-			b.WriteString(`\u0027`)
 		case r < 0x20:
 			writeUnicodeEscape(b, r)
 		case r < utf8.RuneSelf:
 			b.WriteByte(byte(r))
-		case r == '\u2028' || r == '\u2029':
-			// PHP escapes these line terminators even with UNESCAPED_UNICODE.
-			writeUnicodeEscape(b, r)
-		case js:
-			b.WriteRune(r)
 		case r > 0xFFFF:
 			high, low := utf16.EncodeRune(r)
 			writeUnicodeEscape(b, high)
