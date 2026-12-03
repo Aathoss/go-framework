@@ -1,6 +1,7 @@
 package wayfinder
 
 import (
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -194,9 +195,8 @@ func renderTypes(routes []Route, options Options) map[string]string {
 		pages[p.See] = append(pages[p.See], p)
 	}
 	type request struct {
-		route    Route
-		key      string
-		existing bool
+		route      Route
+		key, input string
 	}
 	var requests []request
 	seen := map[string]bool{}
@@ -234,15 +234,11 @@ func renderTypes(routes []Route, options Options) map[string]string {
 		if len(responses) > 0 {
 			ns.add(namespace+".Response", "export type Response = "+strings.Join(responses, " | ")).see(meta...)
 		}
-		_, decodes := t.Requests[key]
-		requests = append(requests, request{route: route, key: namespace + ".Request", existing: decodes})
+		requests = append(requests, request{route: route, key: namespace + ".Request", input: t.Requests[key]})
 	}
-	// Input types are declared where their package is, as PHP declares a
-	// form request at its class, so only the other handlers get a Request.
+	// Requests follow the responses, as PHP writes them after.
 	for _, r := range requests {
-		if !r.existing {
-			ns.add(r.key, "export type Request = Record<string, unknown>").see(seeLines(r.route.See, r.route.Path, r.route.Line)...)
-		}
+		ns.add(r.key, "export type Request = "+cmp.Or(resolve(r.input), "Record<string, unknown>")).see(seeLines(r.route.See, r.route.Path, r.route.Line)...)
 	}
 
 	if len(ns.root.keys) > 0 {
