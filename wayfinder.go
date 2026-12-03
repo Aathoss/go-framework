@@ -1,0 +1,64 @@
+package laravel
+
+import (
+	"context"
+	"flag"
+	"path/filepath"
+
+	"go.laravel.com/console"
+	"go.laravel.com/internal/wayfinder"
+)
+
+// wayfinderGenerateCommand writes typed TypeScript functions for the
+// application's routes, as Laravel Wayfinder does for PHP applications.
+type wayfinderGenerateCommand struct {
+	app *App
+
+	path                                  string
+	skipActions, skipRoutes, skipDatabase bool
+	withForm                              bool
+}
+
+func (*wayfinderGenerateCommand) Name() string { return "wayfinder:generate" }
+
+func (*wayfinderGenerateCommand) Description() string {
+	return "Generate TypeScript definitions for your routes and handlers"
+}
+
+func (w *wayfinderGenerateCommand) Flags(flags *flag.FlagSet) {
+	flags.StringVar(&w.path, "path", "", "The `directory` to write into, resources/js by default")
+	flags.BoolVar(&w.skipActions, "skip-actions", false, "Skip generating the actions directory")
+	flags.BoolVar(&w.skipRoutes, "skip-routes", false, "Skip generating the routes directory")
+	flags.BoolVar(&w.skipDatabase, "skip-database", false, "Accepted for parity with PHP Wayfinder; model types always come from the source")
+	flags.BoolVar(&w.withForm, "with-form", false, "Add .form variants for HTML forms")
+}
+
+func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) error {
+	cfg := w.app.Config()
+	base := w.path
+	if base == "" {
+		base = filepath.Join(cfg.App.BasePath, "resources", "js")
+	} else if !filepath.IsAbs(base) {
+		base = filepath.Join(cfg.App.BasePath, base)
+	}
+
+	routes := wayfinder.Convert(w.app.Routes(), cfg.App.URL, cfg.App.BasePath)
+	err := wayfinder.Generate(routes, wayfinder.Options{
+		Base:        base,
+		SkipActions: w.skipActions,
+		SkipRoutes:  w.skipRoutes,
+		WithForm:    w.withForm,
+	})
+	if err != nil {
+		return err
+	}
+
+	if !w.skipActions {
+		c.Info("[Wayfinder] Generated actions in " + filepath.Join(base, "actions"))
+	}
+	if !w.skipRoutes {
+		c.Info("[Wayfinder] Generated routes in " + filepath.Join(base, "routes"))
+	}
+
+	return nil
+}

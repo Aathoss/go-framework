@@ -34,6 +34,7 @@ func (a *App) commands(program string) []Command {
 		&downCommand{app: a},
 		&upCommand{app: a},
 		&routeListCommand{app: a},
+		&wayfinderGenerateCommand{app: a},
 		&keyGenerateCommand{app: a},
 		&cacheClearCommand{app: a},
 		&cachePruneCommand{app: a},

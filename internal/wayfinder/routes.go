@@ -1,0 +1,211 @@
+package wayfinder
+
+import (
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"go.laravel.com/web"
+
+	"go.laravel.com/internal/wayfinder/source"
+)
+
+// anyMethod is what a route that answers every method lists, as Laravel's
+// Router::$verbs does.
+var anyMethod = []string{"get", "head", "post", "put", "patch", "delete", "options", "query"}
+
+// placeholder matches a parameter in a URI or domain, such as {post},
+// {page?}, {path...}, or {post:slug}.
+var placeholder = regexp.MustCompile(`\{([^}?.:]+)(\?|\.\.\.)?(?::([^}]+))?\}`)
+
+// Convert describes routes as PHP Wayfinder's Route class does. appURL's
+// path prefixes every URI, and basePath is the module root that @see paths
+// are relative to.
+func Convert(routes []web.Route, appURL, basePath string) []Route {
+	module := source.Open(basePath)
+	prefix := urlPath(appURL)
+
+	// Laravel's RouteCollection lists routes with a domain before the rest.
+	var withDomain, without []Route
+	for _, route := range routes {
+		if route.Name == "" && strings.HasSuffix(route.URI, "{fallback...}") {
+			continue
+		}
+		if route.Domain != "" {
+			withDomain = append(withDomain, convertRoute(route, prefix, module))
+		} else {
+			without = append(without, convertRoute(route, prefix, module))
+		}
+	}
+
+	return append(withDomain, without...)
+}
+
+func convertRoute(route web.Route, prefix string, module *source.Module) Route {
+	handler := source.Handler{Path: "[unknown]"}
+	if route.Handler != "" && !route.Standard {
+		handler = module.Handler(route.Handler)
+	}
+
+	converted := Route{
+		Controller: `\Closure`,
+		See:        route.Handler,
+		Path:       handler.Path,
+		Line:       handler.Line,
+		URI:        uri(route, prefix),
+		Verbs:      verbs(route.Methods),
+		Parameters: parameters(route, handler.Bindings),
+	}
+	if name := route.Name; name != "" && !strings.HasSuffix(name, ".") {
+		converted.Name = name
+		converted.NamedMethod = SafeMethod(name[strings.LastIndexByte(name, '.')+1:], "Method")
+	}
+
+	namespace, function, ok := action(route.Handler)
+	if route.Standard || !ok {
+		return converted
+	}
+	original := lowerCamel(function)
+	converted.Controller = route.Handler
+	converted.Namespace = namespace
+	converted.Action = function
+	converted.OriginalMethod = original
+	converted.Method = SafeMethod(original, "Method")
+
+	return converted
+}
+
+// action returns the dotted namespace and function of a named handler, such
+// as app.handlers.users and Show for app/handlers/users.Show. Function
+// literals, redirects, views, and standard handlers have no action.
+func action(handler string) (namespace, function string, ok bool) {
+	name, ok := source.ParseName(handler)
+	if !ok || len(name.Literals) > 0 || !isExported(name.Function) {
+		return "", "", false
+	}
+
+	segments := strings.Split(name.ImportPath, "/")
+	if name.Receiver != "" {
+		segments = append(segments, name.Receiver)
+	}
+	for i, segment := range segments {
+		segments[i] = strings.ReplaceAll(segment, ".", "_")
+	}
+
+	return strings.Join(segments, "."), name.Function, true
+}
+
+func isExported(name string) bool {
+	r, _ := utf8.DecodeRuneInString(name)
+
+	return unicode.IsUpper(r)
+}
+
+// lowerCamel turns an exported Go name into a JavaScript one: Show becomes
+// show, a leading acronym such as HTML in HTMLPage becomes html, and URLs
+// becomes urls.
+func lowerCamel(name string) string {
+	runes := []rune(name)
+	upper := 0
+	for upper < len(runes) && unicode.IsUpper(runes[upper]) {
+		upper++
+	}
+	if upper > 1 && upper < len(runes) && string(runes[upper:]) != "s" {
+		upper--
+	}
+	for i := range upper {
+		runes[i] = unicode.ToLower(runes[i])
+	}
+
+	return string(runes)
+}
+
+// verbs lowercases a route's methods. The router inserts HEAD right after
+// GET, and Laravel appends it last, so a HEAD there moves to the end. That
+// also moves a HEAD listed there explicitly, which Laravel would keep.
+func verbs(methods []string) []string {
+	if len(methods) == 0 {
+		return anyMethod
+	}
+	lowered := make([]string, 0, len(methods))
+	for _, method := range methods {
+		lowered = append(lowered, strings.ToLower(method))
+	}
+	if get := slices.Index(lowered, "get"); get >= 0 && get+1 < len(lowered) && lowered[get+1] == "head" {
+		lowered = append(slices.Delete(lowered, get+1, get+2), "head")
+	}
+
+	return lowered
+}
+
+// uri returns the route's URI as PHP Wayfinder writes it: the APP_URL path
+// before it, its domain before that, and each parameter as {name} or
+// {name?}.
+func uri(route web.Route, prefix string) string {
+	path := route.URI
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	if prefix != "" {
+		path = prefix + "/" + strings.TrimLeft(path, "/")
+	}
+	if route.Domain != "" {
+		path = "//" + route.Domain + path
+	}
+	path = placeholder.ReplaceAllStringFunc(path, func(match string) string {
+		parts := placeholder.FindStringSubmatch(match)
+		if parts[2] == "?" {
+			return "{" + parts[1] + "?}"
+		}
+
+		return "{" + parts[1] + "}"
+	})
+	if path != "/" {
+		path = strings.TrimRight(path, "/")
+	}
+
+	return path
+}
+
+// urlPath returns the path of APP_URL without its slashes, or "" for none.
+func urlPath(appURL string) string {
+	if strings.HasPrefix(appURL, "//") {
+		appURL = "http:" + appURL
+	}
+	parsed, err := url.Parse(appURL)
+	if err != nil {
+		return ""
+	}
+	path := strings.Trim(parsed.Path, "/")
+	if path == "" {
+		return ""
+	}
+
+	return "/" + path
+}
+
+func parameters(route web.Route, bindings map[string]source.Binding) []Parameter {
+	var params []Parameter
+	for _, match := range placeholder.FindAllStringSubmatch(route.Domain+route.URI, -1) {
+		param := Parameter{
+			Name:     match[1],
+			Optional: match[2] == "?",
+			Key:      match[3],
+			Types:    "string | number",
+		}
+		if binding, ok := bindings[param.Name]; ok {
+			if param.Key == "" {
+				param.Key = binding.Key
+			}
+			if columnType, ok := binding.Columns[param.Key]; ok {
+				param.Types = columnType
+			}
+		}
+		params = append(params, param)
+	}
+
+	return params
+}
