@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
+	"math/rand/v2"
 	"os"
 	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -53,36 +56,105 @@ type Options struct {
 // Generate writes the helper and the TypeScript for routes under
 // options.Base, rewriting only changed files. It removes the files it
 // wrote before and no longer generates, and fails rather than replace a
-// file it didn't write.
+// file it didn't write. Each file is rendered as it's written, so the run
+// never holds all of them at once.
 func Generate(routes []Route, options Options) (Changes, error) {
-	return syncFiles(options.Base, Render(routes, options), options.Check)
+	pl, static := newPlan(routes, options)
+
+	return syncFiles(options.Base, append(pl.order, slices.Collect(maps.Keys(static))...), func(p string) string {
+		if content, ok := static[p]; ok {
+			return content
+		}
+
+		return pl.render(p)
+	}, options.Check)
 }
 
 // Render returns the generated files, keyed by their path under Base.
 func Render(routes []Route, options Options) map[string]string {
-	if options.InertiaComponent {
-		routes = withComponents(routes, options.Types.Pages)
-	}
-	e := &emitter{withForm: !options.SkipForms, files: map[string]*result{}}
-	if !options.SkipActions {
-		e.controllers(routes)
-	}
-	if !options.SkipRoutes {
-		e.named(routes)
-	}
-
-	files := map[string]string{"index.ts": Helper}
-	for _, p := range e.order {
-		files[p] = e.content(p)
-	}
-	for p, content := range renderTypes(routes, options) {
-		files[p] = header + content
-	}
-	for p, content := range barrels(files) {
-		files[p] = header + content
+	pl, files := newPlan(routes, options)
+	for _, p := range pl.order {
+		if _, ok := files[p]; !ok {
+			files[p] = pl.render(p)
+		}
 	}
 
 	return files
+}
+
+// plan is the route files of a run, which each render on their own.
+type plan struct {
+	withForm bool
+	// order lists the files' paths, and fill writes each into an emitter.
+	order []string
+	fill  map[string][]func(*emitter)
+	// named lists the named routes' files, which gather the ones beneath
+	// them.
+	named []string
+}
+
+// newPlan returns the route files of a run, and the rest of its files,
+// rendered: the helper, the types, and the barrels. A rendered file
+// replaces a route file of the same path.
+func newPlan(routes []Route, options Options) (*plan, map[string]string) {
+	if options.InertiaComponent {
+		routes = withComponents(routes, options.Types.Pages)
+	}
+	pl := &plan{withForm: !options.SkipForms, fill: map[string][]func(*emitter){}}
+	add := func(p string, fill func(*emitter)) {
+		if _, ok := pl.fill[p]; !ok {
+			pl.order = append(pl.order, p)
+		}
+		pl.fill[p] = append(pl.fill[p], fill)
+	}
+	if !options.SkipActions {
+		namespaces, groups := groupBy(routes, func(r Route) string { return r.Namespace }, func(r Route) bool { return r.HasController })
+		for _, namespace := range namespaces {
+			p := strings.ReplaceAll(namespace, ".", "/") + ".ts"
+			add(p, func(e *emitter) { e.controllerFile(p, namespace, groups[namespace]) })
+		}
+	}
+	if !options.SkipRoutes {
+		prefixes, groups := groupBy(routes, func(r Route) string {
+			if i := strings.LastIndexByte(r.Name, '.'); i >= 0 {
+				return r.Name[:i]
+			}
+
+			return ""
+		}, func(r Route) bool { return r.Name != "" })
+		for _, prefix := range prefixes {
+			p := joinPaths("routes", strings.ReplaceAll(prefix, ".", "/"), "index") + ".ts"
+			pl.named = append(pl.named, p)
+			add(p, func(e *emitter) { e.namedFile(p, groups[prefix]) })
+		}
+	}
+
+	static := map[string]string{"index.ts": Helper}
+	for p, content := range renderTypes(routes, options) {
+		static[p] = header + content
+	}
+	paths := map[string]bool{}
+	for _, p := range pl.order {
+		paths[p] = true
+	}
+	for p := range static {
+		paths[p] = true
+	}
+	for p, content := range barrels(paths) {
+		static[p] = header + content
+	}
+
+	return pl, static
+}
+
+// render returns the file at p.
+func (pl *plan) render(p string) string {
+	e := &emitter{withForm: pl.withForm, files: map[string]*result{}, named: pl.named}
+	for _, fill := range pl.fill[p] {
+		fill(e)
+	}
+
+	return e.content(p)
 }
 
 // withComponents returns routes with the components their handlers render,
@@ -116,7 +188,8 @@ type export struct{ original, safe string }
 type emitter struct {
 	withForm bool
 	files    map[string]*result
-	order    []string
+	// named lists the run's named routes' files.
+	named []string
 }
 
 func (e *emitter) file(p string) *result {
@@ -124,7 +197,6 @@ func (e *emitter) file(p string) *result {
 	if !ok {
 		f = &result{}
 		e.files[p] = f
-		e.order = append(e.order, p)
 	}
 
 	return f
@@ -137,68 +209,56 @@ func (e *emitter) appendContent(p, content string) {
 	}
 }
 
-func (e *emitter) controllers(routes []Route) {
-	namespaces, groups := groupBy(routes, func(r Route) string { return r.Namespace }, func(r Route) bool { return r.HasController })
-	for _, namespace := range namespaces {
-		group := groups[namespace]
-		p := strings.ReplaceAll(namespace, ".", "/") + ".ts"
-		e.commonImports(group, p)
+// controllerFile writes the functions of the handlers in namespace, which
+// group lists, to the file at p.
+func (e *emitter) controllerFile(p, namespace string, group []Route) {
+	e.commonImports(group, p)
 
-		var methods []*routeMethod
-		names, byMethod := groupBy(group, func(r Route) string { return r.Method }, nil)
-		for _, name := range names {
-			same := byMethod[name]
-			var related []Route
-			if len(same) > 1 {
-				related = same
-			}
-			m := newRouteMethod(same[0], e.withForm, false, related, nil)
-			e.appendContent(p, m.controllerMethod())
-			methods = append(methods, m)
+	var methods []*routeMethod
+	names, byMethod := groupBy(group, func(r Route) string { return r.Method }, nil)
+	for _, name := range names {
+		same := byMethod[name]
+		var related []Route
+		if len(same) > 1 {
+			related = same
 		}
-
-		last := namespace[strings.LastIndexByte(namespace, '.')+1:]
-		var exports []string
-		if slices.ContainsFunc(group, func(r Route) bool { return r.Invokable }) {
-			for _, m := range methods {
-				if method, name := m.computed(); method != "__invoke" {
-					exports = append(exports, last+"."+method+" = "+name)
-				}
-			}
-		} else {
-			var obj object
-			for _, m := range methods {
-				obj.value(m.computed())
-			}
-			exports = append(exports, "const "+last+" = "+obj.String())
-		}
-		exports = append(exports, "export default "+last)
-		e.appendContent(p, "\n"+strings.Join(exports, "\n\n"))
+		m := newRouteMethod(same[0], e.withForm, false, related, nil)
+		e.appendContent(p, m.controllerMethod())
+		methods = append(methods, m)
 	}
+
+	last := namespace[strings.LastIndexByte(namespace, '.')+1:]
+	var exports []string
+	if slices.ContainsFunc(group, func(r Route) bool { return r.Invokable }) {
+		for _, m := range methods {
+			if method, name := m.computed(); method != "__invoke" {
+				exports = append(exports, last+"."+method+" = "+name)
+			}
+		}
+	} else {
+		var obj object
+		for _, m := range methods {
+			obj.value(m.computed())
+		}
+		exports = append(exports, "const "+last+" = "+obj.String())
+	}
+	exports = append(exports, "export default "+last)
+	e.appendContent(p, "\n"+strings.Join(exports, "\n\n"))
 }
 
-func (e *emitter) named(routes []Route) {
-	prefixes, groups := groupBy(routes, func(r Route) string {
-		if i := strings.LastIndexByte(r.Name, '.'); i >= 0 {
-			return r.Name[:i]
+// namedFile writes the named routes of one prefix, which group lists, to
+// the file at p.
+func (e *emitter) namedFile(p string, group []Route) {
+	e.commonImports(group, p)
+	for _, route := range group {
+		m := newRouteMethod(route, e.withForm, true, nil, nil)
+		e.appendContent(p, m.controllerMethod())
+		key, name := m.computed()
+		if key == "__invoke" {
+			key = name
 		}
-
-		return ""
-	}, func(r Route) bool { return r.Name != "" })
-	for _, prefix := range prefixes {
-		group := groups[prefix]
-		p := joinPaths("routes", strings.ReplaceAll(prefix, ".", "/"), "index") + ".ts"
-		e.commonImports(group, p)
-		for _, route := range group {
-			m := newRouteMethod(route, e.withForm, true, nil, nil)
-			e.appendContent(p, m.controllerMethod())
-			key, name := m.computed()
-			if key == "__invoke" {
-				key = name
-			}
-			f := e.file(p)
-			f.exports = append(f.exports, export{original: key, safe: name})
-		}
+		f := e.file(p)
+		f.exports = append(f.exports, export{original: key, safe: name})
 	}
 }
 
@@ -249,8 +309,8 @@ func (e *emitter) content(p string) string {
 
 		var subdirs []string
 		if dir != "routes" {
-			for _, other := range e.order {
-				if len(e.files[other].exports) == 0 || other == p || !strings.HasPrefix(other, dir) {
+			for _, other := range e.named {
+				if other == p || !strings.HasPrefix(other, dir) {
 					continue
 				}
 				first := strings.Trim(strings.TrimPrefix(other, dir), "/")
@@ -309,7 +369,7 @@ func subdirImport(dir string) string {
 
 // barrels returns an index.ts for every directory that holds generated
 // files and has none, exporting its files and subdirectories by name.
-func barrels(files map[string]string) map[string]string {
+func barrels(files map[string]bool) map[string]string {
 	// Each directory's files and subdirectories, by name.
 	children := map[string][]string{}
 	subdirs := map[string][]string{}
@@ -388,14 +448,15 @@ func (e *ForeignFileError) Error() string {
 	return "`" + e.Path + "` exists, and Wayfinder didn't write it, so move it out of the way first"
 }
 
-// syncFiles brings base up to date with files: it writes the changed ones and
-// removes the files Wayfinder wrote before that it no longer generates.
-// With check, it only reports what it would change.
-func syncFiles(base string, files map[string]string, check bool) (Changes, error) {
+// syncFiles brings base up to date with the files at paths, whose content
+// returns them: it writes the changed ones and removes the files Wayfinder
+// wrote before that it no longer generates. With check, it only reports
+// what it would change.
+func syncFiles(base string, paths []string, content func(string) string, check bool) (Changes, error) {
 	// Two paths that clean to one file are one write, and the last in
 	// order wins, as when they're written one by one.
-	clean := make(map[string]string, len(files))
-	for p := range files {
+	clean := make(map[string]string, len(paths))
+	for _, p := range paths {
 		if !filepath.IsLocal(p) {
 			return Changes{}, fmt.Errorf("writing %s: path escapes the output directory", p)
 		}
@@ -403,77 +464,166 @@ func syncFiles(base string, files map[string]string, check bool) (Changes, error
 			clean[c] = p
 		}
 	}
-	paths := make([]string, 0, len(clean))
-	for c := range clean {
-		paths = append(paths, c)
-	}
-	slices.Sort(paths)
+	sorted := slices.Sorted(maps.Keys(clean))
 
-	var changes Changes
-	for i, p := range paths {
-		name := filepath.Join(base, filepath.FromSlash(p))
-		if sameAsLater(base, paths[i+1:], p) {
+	// Every file in the way must be Wayfinder's before anything changes.
+	var files []target
+	for i, p := range sorted {
+		if sameAsLater(base, sorted[i+1:], p) {
 			// On a case-insensitive disk, a later path is this file and wins.
 			continue
 		}
-		existing, err := os.ReadFile(name)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-		case err != nil:
+		name := filepath.Join(base, filepath.FromSlash(p))
+		exists, err := checkOwner(p, name)
+		if err != nil {
 			return Changes{}, err
-		case string(existing) == files[clean[p]]:
-			continue
-		case !ours(p, existing):
-			return Changes{}, &ForeignFileError{Path: name}
 		}
-		changes.Written = append(changes.Written, p)
+		files = append(files, target{path: p, name: name, exists: exists})
 	}
 
 	root, err := os.OpenRoot(base)
-	if errors.Is(err, fs.ErrNotExist) {
-		if !check {
-			err = writeAll(base, changes.Written, func(p string) string { return files[clean[p]] })
+	var changes Changes
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return Changes{}, err
+	default:
+		defer root.Close() //nolint:errcheck // a failed close of a directory changes nothing
+		if changes.Removed, err = stale(root, clean); err != nil {
+			return Changes{}, fmt.Errorf("pruning %s: %w", base, err)
 		}
-
-		return changes, err
 	}
+	if !check {
+		// Stale files go first, as in Laravel Rust's Wayfinder: on a
+		// case-insensitive disk, a stale file may be the one a route
+		// renamed only by case writes.
+		for _, p := range changes.Removed {
+			if err := root.Remove(p); err != nil {
+				return Changes{}, err
+			}
+		}
+	}
+	changed, err := syncAll(files, func(p string) string { return content(clean[p]) }, check)
 	if err != nil {
 		return Changes{}, err
 	}
-	defer root.Close() //nolint:errcheck // a failed close of a directory changes nothing
-
-	if changes.Removed, err = stale(root, clean); err != nil {
-		return Changes{}, fmt.Errorf("pruning %s: %w", base, err)
-	}
-	if check {
-		return changes, nil
-	}
-	// Stale files go first, as in Laravel Rust's Wayfinder: on a
-	// case-insensitive disk, a stale file may be the one a route renamed only
-	// by case writes.
-	for _, p := range changes.Removed {
-		if err := root.Remove(p); err != nil {
-			return Changes{}, err
+	for i, f := range files {
+		if changed[i] {
+			changes.Written = append(changes.Written, f.path)
 		}
 	}
-	if err := writeAll(base, changes.Written, func(p string) string { return files[clean[p]] }); err != nil {
-		return Changes{}, err
+	if !check && root != nil {
+		removeEmptyParents(root, changes.Removed)
 	}
-	removeEmptyParents(root, changes.Removed)
 
 	return changes, nil
 }
 
-// ours reports whether Wayfinder wrote the existing file at p: it starts
-// with the header, or, for the helper, with the helper's first line.
-func ours(p string, existing []byte) bool {
+// target is a file a run generates: its path under the base, its name on
+// disk, and whether a file is there.
+type target struct {
+	path, name string
+	exists     bool
+}
+
+// checkOwner reports whether a file is at name, and fails when Wayfinder
+// didn't write it. It reads only the file's start.
+func checkOwner(p, name string) (bool, error) {
+	f, err := os.Open(name) // #nosec G304 -- name is under the output directory.
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer f.Close() //nolint:errcheck // read only
+	start := make([]byte, len(header))
+	n, err := io.ReadFull(f, start)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return true, err
+	}
+	if !ours(p, start[:n]) {
+		return true, &ForeignFileError{Path: name}
+	}
+
+	return true, nil
+}
+
+// syncAll renders each file, and writes the ones whose content changed,
+// unless check. It reports which changed. Files are independent, so they
+// render and write in parallel, unless two are one file on a
+// case-insensitive disk.
+func syncAll(files []target, content func(string) string, check bool) ([]bool, error) {
+	count := runtime.GOMAXPROCS(0)
+	if shareAFile(files) {
+		count = 1
+	}
+	// Each new file's directory is made once, before the files in it.
+	if !check {
+		dirs := map[string]bool{}
+		for _, f := range files {
+			if dir := filepath.Dir(f.name); !f.exists && !dirs[dir] {
+				dirs[dir] = true
+				// #nosec G301 -- the frontend build and editors read the generated sources.
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					return nil, fmt.Errorf("writing %s: %w", dir, err)
+				}
+			}
+		}
+	}
+	changed := make([]bool, len(files))
+	errs := make([]error, len(files))
+	next := make(chan int)
+	var workers sync.WaitGroup
+	for range count {
+		workers.Go(func() {
+			for i := range next {
+				changed[i], errs[i] = syncFile(files[i], content(files[i].path), check)
+			}
+		})
+	}
+	for i := range files {
+		next <- i
+	}
+	close(next)
+	workers.Wait()
+
+	return changed, errors.Join(errs...)
+}
+
+// syncFile writes content to f unless it's already there or check, and
+// reports whether it differed.
+func syncFile(f target, content string, check bool) (bool, error) {
+	if f.exists {
+		existing, err := os.ReadFile(f.name)
+		switch {
+		case err == nil && string(existing) == content:
+			return false, nil
+		case err != nil && !errors.Is(err, fs.ErrNotExist):
+			return false, err
+		}
+	}
+	if check {
+		return true, nil
+	}
+	// Writing by path follows symlinked directories, as PHP's put does.
+	if err := writeFile(f.name, content); err != nil {
+		return false, fmt.Errorf("writing %s: %w", f.name, err)
+	}
+
+	return true, nil
+}
+
+// ours reports whether Wayfinder wrote a file that starts with start: it
+// starts with the header, or, for the helper, with the helper's first line.
+func ours(p string, start []byte) bool {
 	if p == "index.ts" {
 		first, _, _ := strings.Cut(Helper, "\n")
 
-		return bytes.HasPrefix(existing, []byte(first+"\n"))
+		return bytes.HasPrefix(start, []byte(first+"\n"))
 	}
 
-	return bytes.HasPrefix(existing, []byte(header))
+	return bytes.HasPrefix(start, []byte(header))
 }
 
 // sameAsLater reports whether a later path that differs from p only by
@@ -498,42 +648,12 @@ func sameAsLater(base string, later []string, p string) bool {
 	return false
 }
 
-// writeAll writes paths under base. Files are independent, so they are
-// written in parallel, unless two are one file on a case-insensitive disk.
-func writeAll(base string, paths []string, content func(string) string) error {
-	count := runtime.GOMAXPROCS(0)
-	if shareAFile(paths) {
-		count = 1
-	}
-	errs := make([]error, len(paths))
-	next := make(chan int)
-	var workers sync.WaitGroup
-	for range count {
-		workers.Go(func() {
-			for i := range next {
-				// Writing by path follows symlinked directories, as PHP's put does.
-				name := filepath.Join(base, filepath.FromSlash(paths[i]))
-				if err := writeFile(name, content(paths[i])); err != nil {
-					errs[i] = fmt.Errorf("writing %s: %w", name, err)
-				}
-			}
-		})
-	}
-	for i := range paths {
-		next <- i
-	}
-	close(next)
-	workers.Wait()
-
-	return errors.Join(errs...)
-}
-
-// shareAFile reports whether two paths name one file, after cleaning or on a
+// shareAFile reports whether two files are one, after cleaning or on a
 // case-insensitive disk.
-func shareAFile(paths []string) bool {
-	seen := make(map[string]bool, len(paths))
-	for _, p := range paths {
-		key := strings.ToLower(path.Clean(p))
+func shareAFile(files []target) bool {
+	seen := make(map[string]bool, len(files))
+	for _, f := range files {
+		key := strings.ToLower(path.Clean(f.path))
 		if seen[key] {
 			return true
 		}
@@ -544,15 +664,10 @@ func shareAFile(paths []string) bool {
 }
 
 // writeFile replaces name with content through a temporary file, so a run
-// at the same time, or a crash, never sees it half written.
+// at the same time, or a crash, never sees it half written. Its directory
+// must exist.
 func writeFile(name, content string) (err error) {
-	dir := filepath.Dir(name)
-	// #nosec G301 -- the frontend build and editors read the generated sources.
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	// A dotfile, which a run's prune skips.
-	tmp, err := os.CreateTemp(dir, ".wayfinder-*")
+	tmp, err := createTemp(name)
 	if err != nil {
 		return err
 	}
@@ -569,12 +684,23 @@ func writeFile(name, content string) (err error) {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	// #nosec G302 -- the frontend build and editors read the generated sources.
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
-		return err
-	}
 
 	return os.Rename(tmp.Name(), name)
+}
+
+// createTemp creates a new temporary file next to name, as a dotfile, which
+// a run's prune skips. It's created readable, so it needs no chmod once
+// written.
+func createTemp(name string) (*os.File, error) {
+	dir := filepath.Dir(name)
+	for {
+		tmp := filepath.Join(dir, ".wayfinder-"+strconv.FormatUint(rand.Uint64(), 36))
+		// #nosec G302 G304 -- the frontend build and editors read the generated sources.
+		f, err := os.OpenFile(tmp, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+		if !errors.Is(err, fs.ErrExist) {
+			return f, err
+		}
+	}
 }
 
 // stale returns the files in root that Wayfinder wrote, as their header
