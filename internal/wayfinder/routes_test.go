@@ -80,6 +80,20 @@ func TestURLPath(t *testing.T) {
 	}
 }
 
+func TestConvertAddsTheAppURLPortToDomains(t *testing.T) {
+	routes := Convert([]web.Route{
+		{Domain: "{team}.example.test", URI: "/home", Methods: []string{"GET"}, Handler: "app/routes.Web.func1"},
+		{Domain: "api.example.test:9000", URI: "/ping", Methods: []string{"GET"}, Handler: "app/routes.Web.func2"},
+	}, "http://localhost:8000", t.TempDir())
+
+	if got, want := routes[0].URI, "//{team}.example.test:8000/home"; got != want {
+		t.Errorf("URI = %q, want %q", got, want)
+	}
+	if got, want := routes[1].URI, "//api.example.test:9000/ping"; got != want {
+		t.Errorf("URI with its own port = %q, want %q", got, want)
+	}
+}
+
 func TestConvertListsDomainRoutesFirst(t *testing.T) {
 	routes := Convert([]web.Route{
 		{URI: "/a", Name: "a"},

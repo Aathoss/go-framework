@@ -26,7 +26,7 @@ var placeholder = regexp.MustCompile(`\{([^}?.:]+)(\?|\.\.\.)?(?::([^}]+))?\}`)
 // are relative to.
 func Convert(routes []web.Route, appURL, basePath string) []Route {
 	module := source.Open(basePath)
-	prefix := urlPath(appURL)
+	prefix, port := urlPath(appURL), urlPort(appURL)
 
 	// Laravel's RouteCollection lists routes with a domain before the rest.
 	var withDomain, without []Route
@@ -35,16 +35,16 @@ func Convert(routes []web.Route, appURL, basePath string) []Route {
 			continue
 		}
 		if route.Domain != "" {
-			withDomain = append(withDomain, convertRoute(route, prefix, module))
+			withDomain = append(withDomain, convertRoute(route, prefix, port, module))
 		} else {
-			without = append(without, convertRoute(route, prefix, module))
+			without = append(without, convertRoute(route, prefix, port, module))
 		}
 	}
 
 	return append(withDomain, without...)
 }
 
-func convertRoute(route web.Route, prefix string, module *source.Module) Route {
+func convertRoute(route web.Route, prefix, port string, module *source.Module) Route {
 	handler := source.Handler{Path: "[unknown]"}
 	if route.Handler != "" && !route.Standard {
 		handler = module.Handler(route.Handler)
@@ -56,7 +56,7 @@ func convertRoute(route web.Route, prefix string, module *source.Module) Route {
 		Method:     "__invoke",
 		Path:       handler.Path,
 		Line:       handler.Line,
-		URI:        uri(route, prefix),
+		URI:        uri(route, prefix, port),
 		Verbs:      verbs(route.Methods),
 		Parameters: parameters(route, handler.Bindings),
 	}
@@ -149,9 +149,9 @@ func toVerbs(methods []string) []Verb {
 }
 
 // uri returns the route's URI as PHP Wayfinder writes it: the APP_URL path
-// before it, its domain before that, and each parameter as {name} or
-// {name?}.
-func uri(route web.Route, prefix string) string {
+// before it, its domain and APP_URL's port before that, and each parameter
+// as {name} or {name?}.
+func uri(route web.Route, prefix, port string) string {
 	path := route.URI
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path
@@ -159,8 +159,11 @@ func uri(route web.Route, prefix string) string {
 	if prefix != "" {
 		path = prefix + "/" + strings.TrimLeft(path, "/")
 	}
-	if route.Domain != "" {
-		path = "//" + route.Domain + path
+	if domain := route.Domain; domain != "" {
+		if port != "" && !strings.Contains(domain, ":") {
+			domain += ":" + port
+		}
+		path = "//" + domain + path
 	}
 	path = placeholder.ReplaceAllStringFunc(path, func(match string) string {
 		parts := placeholder.FindStringSubmatch(match)
@@ -179,11 +182,8 @@ func uri(route web.Route, prefix string) string {
 
 // urlPath returns the path of APP_URL without its slashes, or "" for none.
 func urlPath(appURL string) string {
-	if strings.HasPrefix(appURL, "//") {
-		appURL = "http:" + appURL
-	}
-	parsed, err := url.Parse(appURL)
-	if err != nil {
+	parsed := parseAppURL(appURL)
+	if parsed == nil {
 		return ""
 	}
 	path := strings.Trim(parsed.Path, "/")
@@ -192,6 +192,29 @@ func urlPath(appURL string) string {
 	}
 
 	return "/" + path
+}
+
+// urlPort returns APP_URL's port, which Ranger adds to a route's domain
+// when the domain names none, or "".
+func urlPort(appURL string) string {
+	parsed := parseAppURL(appURL)
+	if parsed == nil {
+		return ""
+	}
+
+	return parsed.Port()
+}
+
+func parseAppURL(appURL string) *url.URL {
+	if strings.HasPrefix(appURL, "//") {
+		appURL = "http:" + appURL
+	}
+	parsed, err := url.Parse(appURL)
+	if err != nil {
+		return nil
+	}
+
+	return parsed
 }
 
 func parameters(route web.Route, bindings map[string]source.Binding) []Parameter {
