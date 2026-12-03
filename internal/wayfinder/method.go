@@ -18,6 +18,8 @@ type routeMethod struct {
 	argsParam, optionsParam, parsedArg string
 	allOptional                        bool
 	argTypes                           []string
+	// doc is the docblock above each of the route's functions.
+	doc string
 }
 
 func newRouteMethod(route Route, withForm, named bool, related []Route, tmpKey *string) *routeMethod {
@@ -39,6 +41,7 @@ func newRouteMethod(route Route, withForm, named bool, related []Route, tmpKey *
 	case "parsedArgs":
 		m.parsedArg = "routeParsedArgs"
 	}
+	m.doc = docblock(m.meta())
 
 	return m
 }
@@ -85,7 +88,7 @@ func (m *routeMethod) controllerMethod() string {
 	if m.withForm {
 		parts = append(parts, m.formVariant())
 		for _, verb := range m.route.Verbs {
-			parts = append(parts, docblock(m.meta())+m.name+"Form."+verb.Actual+" = "+m.formFunction(verb).String())
+			parts = append(parts, m.doc+m.name+"Form."+verb.Actual+" = "+m.formFunction(verb).String())
 		}
 	} else {
 		parts = append(parts, "")
@@ -222,9 +225,9 @@ func (m *routeMethod) base() string {
 	body.value("url", m.name+".url("+m.urlArgs()+")")
 	body.set(pair{key: "method", value: first, quoted: true, hasValue: true})
 
-	fn := arrow{meta: m.meta(), name: m.name, export: m.exported(), args: m.args(), returnType: `RouteDefinition<"` + first + `">`, body: body.String()}
+	fn := arrow{name: m.name, export: m.exported(), args: m.args(), returnType: `RouteDefinition<"` + first + `">`, body: body.String()}
 
-	return fn.String()
+	return m.doc + fn.String()
 }
 
 func (m *routeMethod) definition() string {
@@ -313,7 +316,7 @@ func (m *routeMethod) url() string {
 
 	fn := arrow{args: m.args(), body: strings.Join(body, "\n\n")}
 
-	return docblock(m.meta()) + m.name + ".url = " + fn.String()
+	return m.doc + m.name + ".url = " + fn.String()
 }
 
 func (m *routeMethod) verbMethod(verb Verb) string {
@@ -322,7 +325,7 @@ func (m *routeMethod) verbMethod(verb Verb) string {
 	body.set(pair{key: "method", value: verb.Actual, quoted: true, hasValue: true})
 	fn := arrow{args: m.args(), returnType: `RouteDefinition<"` + verb.Actual + `">`, body: body.String()}
 
-	return docblock(m.meta()) + m.name + "." + verb.Actual + " = " + fn.String()
+	return m.doc + m.name + "." + verb.Actual + " = " + fn.String()
 }
 
 func (m *routeMethod) formFunction(verb Verb) *arrow {
@@ -344,5 +347,5 @@ func (m *routeMethod) formFunction(verb Verb) *arrow {
 }
 
 func (m *routeMethod) formVariant() string {
-	return docblock(m.meta()) + "const " + m.name + "Form = " + m.formFunction(m.route.Verbs[0]).String()
+	return m.doc + "const " + m.name + "Form = " + m.formFunction(m.route.Verbs[0]).String()
 }

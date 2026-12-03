@@ -182,7 +182,6 @@ type argument struct {
 
 // arrow builds an arrow function, as ArrowFunctionBuilder does.
 type arrow struct {
-	meta       []string
 	name       string
 	export     bool
 	args       []argument
@@ -192,7 +191,6 @@ type arrow struct {
 
 func (a *arrow) String() string {
 	var b strings.Builder
-	b.WriteString(docblock(a.meta))
 	if a.name != "" {
 		if a.export {
 			b.WriteString("export ")
