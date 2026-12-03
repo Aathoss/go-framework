@@ -110,15 +110,17 @@ The command accepts PHP Wayfinder's options, along with `--check`:
 | Option | Description |
 | --- | --- |
 | `--path=<directory>` | Write into another directory. A relative path resolves against your application's root. |
-| `--base-path=<directory>` | Read the Go module in another directory. |
-| `--app-path=<directories>` | Only read the packages in these comma-separated directories for [types](#types), such as `handlers,models`. |
+| `--base-path=<directory>` | Read the Go module in another directory, relative to your application's root, along with its `.env` and `package.json` files. The directory must hold a `go.mod` file. |
+| `--app-path=<directories>` | Only read the packages in these comma-separated directories, relative to the module's root, such as `handlers,models`. This limits the [types](#types), Inertia pages, and broadcasting Laravel finds, not the routes. |
 | `--check` | Write nothing, list the files that are out of date, and fail if there are some. |
 | `--fresh` | Accepted for compatibility with PHP Wayfinder. Laravel keeps no cache, so every run reads your source afresh. |
+| `--skip-actions`, `--skip-routes` | Don't generate the handlers' files or the `routes` directory, for the [Vite plugin](#keeping-files-up-to-date). |
+| `--with-form`, `--skip-database` | Accepted for the Vite plugin. They have no effect: the [configuration](#configuration) decides the `.form` variants. |
 
 <a name="configuration"></a>
 ### Configuration
 
-What the command generates is set by `WAYFINDER_*` environment variables, the same ones PHP Wayfinder's `config/wayfinder.php` reads. You may set them in your `.env` file:
+What the command generates is set by `WAYFINDER_*` environment variables, which you may set in your `.env` file. The `WAYFINDER_GENERATE_*` variables are the ones PHP Wayfinder's `config/wayfinder.php` reads. PHP Wayfinder sets ignored routes in that file instead, so the two `WAYFINDER_IGNORE_*` variables are Laravel for Go's own:
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -126,7 +128,7 @@ What the command generates is set by `WAYFINDER_*` environment variables, the sa
 | `WAYFINDER_GENERATE_NAMED_ROUTES` | `true` | Generate the `routes` directory. |
 | `WAYFINDER_GENERATE_FORM_VARIANT` | `true` | Generate the [`.form` variants](#forms). |
 | `WAYFINDER_IGNORE_ROUTE_NAMES` | | Comma-separated route names to leave out, where `*` matches anything, such as `admin.*`. |
-| `WAYFINDER_IGNORE_ROUTE_URLS` | | Comma-separated URIs to leave out, such as `internal/*`. |
+| `WAYFINDER_IGNORE_ROUTE_URLS` | | Comma-separated URIs to leave out, without their leading slash or domain, such as `internal/*`. |
 | `WAYFINDER_GENERATE_MODELS` | `true` | Declare the [models](#models) your handlers query. |
 | `WAYFINDER_GENERATE_INERTIA_SHARED_DATA` | `true` | Declare your [shared props](#inertia-pages-and-shared-data). |
 | `WAYFINDER_GENERATE_INERTIA_COMPONENT` | `false` | Name the [Inertia component](#inertia-pages-and-shared-data) a route renders in its functions. |
@@ -158,6 +160,8 @@ export default defineConfig({
     ],
 });
 ```
+
+The plugin's `actions: false` and `routes: false` options still apply. Its `formVariants` option doesn't: set `WAYFINDER_GENERATE_FORM_VARIANT` in your [configuration](#configuration) instead.
 
 You may commit the generated files, so your editor always has them. If you do, run the command with `--check` in your CI, so a file nobody regenerated fails the build:
 
