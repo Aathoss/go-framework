@@ -1,7 +1,6 @@
 package wayfinder
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -43,15 +42,27 @@ func quote(s string) string {
 	return b.String()
 }
 
-var identifier = regexp.MustCompile(`^[a-zA-Z_$][a-zA-Z0-9_$]*$`)
-
-// quoteKey quotes an object key unless it's an identifier or computed.
+// quoteKey quotes an object key unless it's an identifier, one of
+// [a-zA-Z_$][a-zA-Z0-9_$]*, or computed.
 func quoteKey(key string) string {
-	if strings.HasPrefix(key, "[") || identifier.MatchString(key) {
+	if strings.HasPrefix(key, "[") || isIdentifier(key) {
 		return key
 	}
 
 	return quote(key)
+}
+
+func isIdentifier(key string) bool {
+	for i := range len(key) {
+		switch c := key[i]; {
+		case c == '_' || c == '$' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z':
+		case '0' <= c && c <= '9' && i > 0:
+		default:
+			return false
+		}
+	}
+
+	return key != ""
 }
 
 // indent prefixes every line of s, empty ones included, with four spaces.
