@@ -116,7 +116,7 @@ func TestGeneratePrefixesTheAppURLPath(t *testing.T) {
 }
 
 func TestGenerateFlags(t *testing.T) {
-	dir := generate(t, "http://localhost", "--skip-actions", "--skip-forms")
+	dir := generate(t, "http://localhost", "--skip-actions", "--skip-forms", "--with-form")
 
 	if _, err := os.Stat(filepath.Join(dir, "go_laravel_com")); !os.IsNotExist(err) {
 		t.Errorf("--skip-actions wrote the handlers' files: %v", err)

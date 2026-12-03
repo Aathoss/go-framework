@@ -16,7 +16,7 @@ type wayfinderGenerateCommand struct {
 
 	path                               string
 	skipActions, skipRoutes, skipForms bool
-	skipDatabase                       bool
+	skipDatabase, withForm             bool
 }
 
 func (*wayfinderGenerateCommand) Name() string { return "wayfinder:generate" }
@@ -31,6 +31,7 @@ func (w *wayfinderGenerateCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&w.skipRoutes, "skip-routes", false, "Skip generating the named routes' files")
 	flags.BoolVar(&w.skipDatabase, "skip-database", false, "Accepted for parity with PHP Wayfinder; model types always come from the source")
 	flags.BoolVar(&w.skipForms, "skip-forms", false, "Skip the .form variants for HTML forms")
+	flags.BoolVar(&w.withForm, "with-form", false, "Accepted for the Wayfinder Vite plugin; form variants are on unless --skip-forms is given")
 }
 
 func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) error {
