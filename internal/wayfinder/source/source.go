@@ -28,6 +28,8 @@ type Handler struct {
 	Line int
 	// Bindings maps route parameters to the models the handler finds by them.
 	Bindings map[string]Binding
+	// Ignored reports whether the handler is marked //wayfinder:ignore.
+	Ignored bool
 }
 
 // Binding is a model found by a route parameter.
@@ -123,6 +125,7 @@ func (m *Module) Handler(name string) Handler {
 		Path:     p.names[ref.file],
 		Line:     m.fset.Position(node.Pos()).Line,
 		Bindings: m.bindings(parsed.ImportPath, p.files[ref.file], node),
+		Ignored:  hasDirective(docText(ref.decl.Doc), ignoreDirective),
 	}
 }
 
@@ -221,7 +224,7 @@ func (m *Module) load(importPath string) *pkg {
 		if match, err := build.Default.MatchFile(dir, name); err != nil || !match {
 			continue
 		}
-		file, err := parser.ParseFile(m.fset, filepath.Join(dir, name), nil, parser.SkipObjectResolution)
+		file, err := parser.ParseFile(m.fset, filepath.Join(dir, name), nil, parser.SkipObjectResolution|parser.ParseComments)
 		if err != nil {
 			continue
 		}
@@ -270,6 +273,59 @@ func (p *pkg) typeSpec(name string) (*ast.TypeSpec, *ast.File) {
 	}
 
 	return nil, nil
+}
+
+// typeDoc returns the doc comment of type name, which may sit on its type
+// declaration when that declares one type.
+func (p *pkg) typeDoc(name string) string {
+	for _, file := range p.files {
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				if ts := spec.(*ast.TypeSpec); ts.Name.Name == name {
+					if ts.Doc != nil {
+						return docText(ts.Doc)
+					}
+					if len(gen.Specs) == 1 {
+						return docText(gen.Doc)
+					}
+
+					return ""
+				}
+			}
+		}
+	}
+
+	return ""
+}
+
+// constant returns the value of the package's constant name.
+func (p *pkg) constant(name string) (ast.Expr, bool) {
+	for _, file := range p.files {
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.CONST {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				vs := spec.(*ast.ValueSpec)
+				for i, ident := range vs.Names {
+					if ident.Name == name && i < len(vs.Values) {
+						if vs.Type != nil {
+							return &ast.CompositeLit{Type: vs.Type}, true
+						}
+
+						return vs.Values[i], true
+					}
+				}
+			}
+		}
+	}
+
+	return nil, false
 }
 
 func receiverName(fn *ast.FuncDecl) string {
