@@ -1,0 +1,692 @@
+[
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "action": "start",
+        "method": "start",
+        "originalMethod": "start",
+        "name": "workbench.start",
+        "namedMethod": "start",
+        "path": "vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 18,
+        "uri": "/_workbench",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "action": "login",
+        "method": "login",
+        "originalMethod": "login",
+        "name": "workbench.login",
+        "namedMethod": "login",
+        "path": "vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 60,
+        "uri": "/_workbench/login/{userId}/{guard?}",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": [
+            {
+                "name": "userId",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            },
+            {
+                "name": "guard",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    },
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "action": "logout",
+        "method": "logout",
+        "originalMethod": "logout",
+        "name": "workbench.logout",
+        "namedMethod": "logout",
+        "path": "vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 84,
+        "uri": "/_workbench/logout/{guard?}",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": [
+            {
+                "name": "guard",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    },
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "action": "user",
+        "method": "user",
+        "originalMethod": "user",
+        "name": "workbench.user",
+        "namedMethod": "user",
+        "path": "vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 39,
+        "uri": "/_workbench/user/{guard?}",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": [
+            {
+                "name": "guard",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "v.0.show",
+        "namedMethod": "show",
+        "path": "workbench/routes/web.php",
+        "line": 8,
+        "uri": "/v0show",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "v.edit",
+        "namedMethod": "edit",
+        "path": "workbench/routes/web.php",
+        "line": 9,
+        "uri": "/vedit",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "items.0",
+        "namedMethod": "method0",
+        "path": "workbench/routes/web.php",
+        "line": 11,
+        "uri": "/items0",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "items.1",
+        "namedMethod": "method1",
+        "path": "workbench/routes/web.php",
+        "line": 12,
+        "uri": "/items1",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "w.0.0.a",
+        "namedMethod": "a",
+        "path": "workbench/routes/web.php",
+        "line": 14,
+        "uri": "/w00a",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "w.0.y",
+        "namedMethod": "y",
+        "path": "workbench/routes/web.php",
+        "line": 15,
+        "uri": "/w0y",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "w.x",
+        "namedMethod": "x",
+        "path": "workbench/routes/web.php",
+        "line": 16,
+        "uri": "/wx",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "posts.posts.show",
+        "namedMethod": "show",
+        "path": "workbench/routes/web.php",
+        "line": 18,
+        "uri": "/pps",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "posts.index",
+        "namedMethod": "index",
+        "path": "workbench/routes/web.php",
+        "line": 19,
+        "uri": "/pi",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "postsNamespace.postsNamespace.show",
+        "namedMethod": "show",
+        "path": "workbench/routes/web.php",
+        "line": 20,
+        "uri": "/ppn",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "user-profile.show-item",
+        "namedMethod": "showItem",
+        "path": "workbench/routes/web.php",
+        "line": 22,
+        "uri": "/up",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "user-profile.edit",
+        "namedMethod": "edit",
+        "path": "workbench/routes/web.php",
+        "line": 23,
+        "uri": "/upe",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "reports.index",
+        "namedMethod": "index",
+        "path": "workbench/routes/web.php",
+        "line": 25,
+        "uri": "/r",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "reports.index.show",
+        "namedMethod": "show",
+        "path": "workbench/routes/web.php",
+        "line": 26,
+        "uri": "/rs",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "index",
+        "namedMethod": "index",
+        "path": "workbench/routes/web.php",
+        "line": 27,
+        "uri": "/i",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "index.foo",
+        "namedMethod": "foo",
+        "path": "workbench/routes/web.php",
+        "line": 28,
+        "uri": "/if",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": false,
+        "action": "members",
+        "method": "members",
+        "originalMethod": "members",
+        "name": "teams.members",
+        "namedMethod": "members",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 7,
+        "uri": "/teams/{team}/members/{member}",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": [
+            {
+                "name": "team",
+                "optional": false,
+                "key": "slug",
+                "default": null,
+                "types": "string | number"
+            },
+            {
+                "name": "member",
+                "optional": false,
+                "key": "uuid",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": false,
+        "action": "localized",
+        "method": "localized",
+        "originalMethod": "localized",
+        "name": "",
+        "namedMethod": "",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 8,
+        "uri": "/l/{locale?}/x/{page?}",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": [
+            {
+                "name": "locale",
+                "optional": true,
+                "key": "code",
+                "default": "en",
+                "types": "string | number"
+            },
+            {
+                "name": "page",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": false,
+        "action": "args",
+        "method": "args",
+        "originalMethod": "args",
+        "name": "",
+        "namedMethod": "",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 9,
+        "uri": "/args-1/{a}",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": [
+            {
+                "name": "a",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": false,
+        "action": "args",
+        "method": "args",
+        "originalMethod": "args",
+        "name": "",
+        "namedMethod": "",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 9,
+        "uri": "/args-2",
+        "verbs": [
+            "post"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": false,
+        "action": "options",
+        "method": "options",
+        "originalMethod": "options",
+        "name": "",
+        "namedMethod": "",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 10,
+        "uri": "/opts",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": true,
+        "action": "__invoke",
+        "method": "ZzProbeController",
+        "originalMethod": "ZzProbeController",
+        "name": "",
+        "namedMethod": "",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 11,
+        "uri": "/inv",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": true,
+        "action": "__invoke",
+        "method": "ZzProbeController",
+        "originalMethod": "ZzProbeController",
+        "name": "",
+        "namedMethod": "",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 11,
+        "uri": "/inv",
+        "verbs": [
+            "post"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ZzProbeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ZzProbeController",
+        "invokable": false,
+        "action": "extra",
+        "method": "extra",
+        "originalMethod": "extra",
+        "name": "",
+        "namedMethod": "",
+        "path": "workbench/app/Http/Controllers/ZzProbeController.php",
+        "line": 12,
+        "uri": "/inv/extra",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "0.a.b",
+        "namedMethod": "b",
+        "path": "workbench/routes/web.php",
+        "line": 41,
+        "uri": "/zab",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "0.c",
+        "namedMethod": "c",
+        "path": "workbench/routes/web.php",
+        "line": 42,
+        "uri": "/zc",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "storage.export",
+        "namedMethod": "exportMethod",
+        "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php",
+        "line": 111,
+        "uri": "/storage/{path}",
+        "verbs": [
+            "get",
+            "head"
+        ],
+        "parameters": [
+            {
+                "name": "path",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "action": "",
+        "method": "Closure",
+        "originalMethod": "Closure",
+        "name": "storage.export.upload",
+        "namedMethod": "upload",
+        "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php",
+        "line": 119,
+        "uri": "/storage/{path}",
+        "verbs": [
+            "put"
+        ],
+        "parameters": [
+            {
+                "name": "path",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "types": "string | number"
+            }
+        ]
+    }
+]
