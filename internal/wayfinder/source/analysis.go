@@ -101,7 +101,9 @@ func (m *Module) Types(options TypeOptions) (Types, error) {
 	out := Types{Requests: map[string]string{}}
 	var forwards []forward
 	var shares []share
-	for _, path := range m.packagePaths(options.AppPaths) {
+	paths := m.packagePaths(options.AppPaths)
+	m.preload(paths)
+	for _, path := range paths {
 		p := m.load(path)
 		if p == nil {
 			continue

@@ -10,9 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.laravel.com/str"
 )
@@ -204,7 +206,42 @@ func (m *Module) load(importPath string) *pkg {
 		return p
 	}
 	m.packages[importPath] = nil
+	p := m.parse(importPath)
+	m.packages[importPath] = p
 
+	return p
+}
+
+// preload parses the packages at importPaths in parallel, as each package
+// parses on its own, so load finds them parsed.
+func (m *Module) preload(importPaths []string) {
+	parsed := make([]*pkg, len(importPaths))
+	next := make(chan int)
+	var workers sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		workers.Go(func() {
+			for i := range next {
+				parsed[i] = m.parse(importPaths[i])
+			}
+		})
+	}
+	for i, path := range importPaths {
+		if _, ok := m.packages[path]; !ok {
+			next <- i
+		}
+	}
+	close(next)
+	workers.Wait()
+	for i, path := range importPaths {
+		if _, ok := m.packages[path]; !ok {
+			m.packages[path] = parsed[i]
+		}
+	}
+}
+
+// parse reads the package at importPath, or returns nil when the module
+// doesn't hold it.
+func (m *Module) parse(importPath string) *pkg {
 	relative, ok := m.relative(importPath)
 	if !ok {
 		return nil
@@ -239,7 +276,6 @@ func (m *Module) load(importPath string) *pkg {
 		p.files = append(p.files, file)
 		p.names = append(p.names, strings.TrimPrefix(relative+"/"+name, "/"))
 	}
-	m.packages[importPath] = p
 
 	return p
 }
