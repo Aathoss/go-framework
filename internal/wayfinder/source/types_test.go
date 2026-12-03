@@ -154,18 +154,30 @@ func TestTypesChecksWhatTheSourceCantShow(t *testing.T) {
 }
 
 func TestTypesReadsOnlyTheAppPaths(t *testing.T) {
-	all, err := source.Open("testdata/types").Types(source.TypeOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	if _, err := source.Open("testdata/types").Types(source.TypeOptions{AppPaths: []string{"missing"}}); err == nil {
 		t.Error("a missing app path didn't fail")
 	}
-	none, err := source.Open("testdata/types").Types(source.TypeOptions{AppPaths: []string{"models"}, SkipEnums: true, SkipModels: true})
+	types, err := source.Open("testdata/types").Types(source.TypeOptions{AppPaths: []string{"models"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(none.Decls) >= len(all.Decls) {
-		t.Errorf("limited to models without enums or models, %d types, want fewer than %d", len(none.Decls), len(all.Decls))
+	if len(types.Requests)+len(types.Events)+len(types.Channels) > 0 || types.Shared != "" {
+		t.Errorf("limited to models, found %d requests, %d events, %d channels, and shared %q", len(types.Requests), len(types.Events), len(types.Channels), types.Shared)
+	}
+	if !slices.ContainsFunc(types.Decls, func(d source.Decl) bool { return d.Name == "Status" }) {
+		t.Error("limited to models, the models' Status enum wasn't declared")
+	}
+}
+
+func TestTypesSkipsWhatItIsToldTo(t *testing.T) {
+	types, err := source.Open("testdata/types").Types(source.TypeOptions{SkipShared: true, SkipChannels: true, SkipEvents: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(types.Events)+len(types.Channels) > 0 || types.Shared != "" {
+		t.Errorf("found %d events, %d channels, and shared %q", len(types.Events), len(types.Channels), types.Shared)
+	}
+	if slices.ContainsFunc(types.Decls, func(d source.Decl) bool { return d.ImportPath == "example.com/app/events" }) {
+		t.Error("SkipEvents still declared an event's payload")
 	}
 }

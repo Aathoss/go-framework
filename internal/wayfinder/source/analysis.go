@@ -62,6 +62,10 @@ type TypeOptions struct {
 	// for the exported enums. A type something else refers to is still
 	// declared.
 	SkipModels, SkipEnums bool
+	// SkipShared, SkipChannels, and SkipEvents don't look for the props
+	// every Inertia page receives, the broadcast channels, or the
+	// broadcast events.
+	SkipShared, SkipChannels, SkipEvents bool
 	// AppPaths limits the packages read to those in these directories,
 	// absolute or relative to the module's root.
 	AppPaths []string
@@ -106,7 +110,7 @@ func (m *Module) Types(options TypeOptions) (Types, error) {
 			s := scope{p: p, path: path, file: file}
 			a.typeRoots(s, file)
 			for _, decl := range file.Decls {
-				if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
+				if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR && !options.SkipShared {
 					shares = append(shares, a.shares(fnScope{s: s, typ: &ast.FuncType{Params: &ast.FieldList{}}}, gen)...)
 				}
 				fn, ok := decl.(*ast.FuncDecl)
@@ -125,8 +129,15 @@ func (m *Module) Types(options TypeOptions) (Types, error) {
 				pages, fw := a.pages(f, fn, see)
 				out.Pages = append(out.Pages, pages...)
 				forwards = append(forwards, fw...)
-				out.Channels = append(out.Channels, channels(file, fn)...)
-				shares = append(shares, a.shares(f, fn.Body)...)
+				if !options.SkipChannels {
+					out.Channels = append(out.Channels, channels(file, fn)...)
+				}
+				if !options.SkipShared {
+					shares = append(shares, a.shares(f, fn.Body)...)
+				}
+				if options.SkipEvents {
+					continue
+				}
 				if event, ok := a.event(s, fn); ok {
 					out.Events = append(out.Events, event)
 				}
@@ -298,7 +309,7 @@ func (a *analysis) typeRoots(s scope, file *ast.File) {
 
 // methodRoots declares Inertia page structs and broadcast events.
 func (a *analysis) methodRoots(s scope, fn *ast.FuncDecl) {
-	if fn.Recv == nil || fn.Name.Name != "Component" && fn.Name.Name != "BroadcastOn" {
+	if fn.Recv == nil || fn.Name.Name != "Component" && (fn.Name.Name != "BroadcastOn" || a.options.SkipEvents) {
 		return
 	}
 	if name := receiverName(fn); name != "" {

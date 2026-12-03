@@ -32,6 +32,9 @@ type Options struct {
 	SkipRoutes  bool
 	// SkipForms leaves out the .form variants for HTML forms.
 	SkipForms bool
+	// SkipEnums leaves out the enums' files of constants. types.d.ts still
+	// declares an enum another type refers to.
+	SkipEnums bool
 	// InertiaComponent names the Inertia components a route renders, from
 	// Types.Pages, in its definition and a withComponent variant.
 	InertiaComponent bool

@@ -177,7 +177,7 @@ func renderTypes(routes []Route, options Options) map[string]string {
 		b := ns.add(namespaceOf(d.ImportPath)+"."+d.Name, text)
 		b.meta = append(slices.Clone(d.Doc), b.meta...)
 		b.see(seeLines(d.See, d.Path, d.Line)...)
-		if d.Enum != nil {
+		if d.Enum != nil && !options.SkipEnums {
 			files[strings.Join(strings.Split(namespaceOf(d.ImportPath), "."), "/")+"/"+d.Name+".ts"] = enumFile(d)
 		}
 	}
