@@ -291,9 +291,21 @@ func barrels(files map[string]string) map[string]string {
 		}
 		for _, sub := range subdirs {
 			safe := SafeMethod(sub, "Method")
-			im.add(subdirImport(sub), importItem{name: "*", alias: safe, wildcard: true, isDefault: true})
-			obj.set(pair{key: safe, raw: true})
-			taken = append(taken, safe)
+			if !slices.Contains(taken, safe) {
+				im.add(subdirImport(sub), importItem{name: "*", alias: safe, wildcard: true, isDefault: true})
+				obj.set(pair{key: safe, raw: true})
+				taken = append(taken, safe)
+
+				continue
+			}
+			// A Go package's functions and its types' methods share a name,
+			// so the directory merges into the file's export, as a named
+			// routes file merges its subdirectories. ./auth would resolve to
+			// auth.ts, so the directory's barrel is named in full.
+			alias := uniqueNamespace(safe, taken)
+			im.add("./"+sub+"/index", importItem{name: "*", alias: alias, wildcard: true, isDefault: true})
+			obj.value(safe, "Object.assign("+safe+", "+alias+")")
+			taken = append(taken, alias)
 		}
 
 		name := uniqueNamespace(SafeMethod(path.Base(dir), "Object"), taken)

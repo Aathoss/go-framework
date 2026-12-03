@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -97,6 +98,24 @@ func TestGenerateDeletesFilesFromEarlierRuns(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(base, "routes", "index.ts")); err != nil {
 		t.Errorf("routes/index.ts wasn't written: %v", err)
+	}
+}
+
+func TestBarrelMergesADirectoryIntoTheFileOfTheSameName(t *testing.T) {
+	files := Render([]Route{
+		{Controller: "app/handlers/auth.Login", HasController: true, Namespace: "app.handlers.auth", Method: "login", URI: "/login", Verbs: []Verb{NewVerb("post")}},
+		{Controller: "app/handlers/auth.(*Session).Destroy", HasController: true, Namespace: "app.handlers.auth.Session", Method: "destroy", URI: "/logout", Verbs: []Verb{NewVerb("post")}},
+	}, Options{SkipRoutes: true})
+
+	barrel := files["app/handlers/index.ts"]
+	for _, want := range []string{
+		`import auth from "./auth";`,
+		`import authNamespace from "./auth/index";`,
+		"    auth: Object.assign(auth, authNamespace),\n",
+	} {
+		if !strings.Contains(barrel, want) {
+			t.Errorf("app/handlers/index.ts is missing %q:\n%s", want, barrel)
+		}
 	}
 }
 
