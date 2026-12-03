@@ -3,8 +3,11 @@ package laravel
 import (
 	"context"
 	"flag"
+	"os"
 	"path/filepath"
+	"strings"
 
+	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/internal/wayfinder"
 	"go.laravel.com/internal/wayfinder/source"
@@ -17,7 +20,7 @@ type wayfinderGenerateCommand struct {
 
 	path                               string
 	skipActions, skipRoutes, skipForms bool
-	skipDatabase, withForm             bool
+	skipDatabase, withForm, check      bool
 }
 
 func (*wayfinderGenerateCommand) Name() string { return "wayfinder:generate" }
@@ -33,37 +36,85 @@ func (w *wayfinderGenerateCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&w.skipDatabase, "skip-database", false, "Accepted for parity with PHP Wayfinder; model types always come from the source")
 	flags.BoolVar(&w.skipForms, "skip-forms", false, "Skip the .form variants for HTML forms")
 	flags.BoolVar(&w.withForm, "with-form", false, "Accepted for the Wayfinder Vite plugin; form variants are on unless --skip-forms is given")
+	flags.BoolVar(&w.check, "check", false, "Write nothing, and fail if any file is out of date")
 }
 
 func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) error {
-	cfg := w.app.Config()
 	base := w.path
 	if base == "" {
-		base = filepath.Join(cfg.App.BasePath, "resources", "js", "wayfinder")
-	} else if !filepath.IsAbs(base) {
-		base = filepath.Join(cfg.App.BasePath, base)
+		base = filepath.Join("resources", "js", "wayfinder")
+	}
+	if !filepath.IsAbs(base) {
+		base = filepath.Join(w.app.Config().App.BasePath, base)
 	}
 
-	module := source.Open(cfg.App.BasePath)
-	types, err := module.Types()
-	if err != nil {
-		return err
-	}
-	routes := wayfinder.Convert(w.app.Routes(), cfg.App.URL, module)
-	err = wayfinder.Generate(routes, wayfinder.Options{
+	changes, err := w.app.generateWayfinder(wayfinder.Options{
 		Base:        base,
 		SkipActions: w.skipActions,
 		SkipRoutes:  w.skipRoutes,
 		SkipForms:   w.skipForms,
-		Types:       types,
-		Env:         wayfinder.ReadEnv(cfg.App.BasePath),
-		Echo:        wayfinder.UsesEcho(cfg.App.BasePath),
+		Check:       w.check,
 	})
 	if err != nil {
 		return err
 	}
+	if !w.check {
+		c.Info("[Wayfinder] Generated TypeScript in " + base)
 
-	c.Info("[Wayfinder] Generated TypeScript in " + base)
+		return nil
+	}
+	if len(changes.Written)+len(changes.Removed) == 0 {
+		c.Info("[Wayfinder] The TypeScript in " + base + " is up to date.")
 
-	return nil
+		return nil
+	}
+	lines := []string{"[Wayfinder] The TypeScript in " + base + " is out of date, so run wayfinder:generate:"}
+	for _, p := range changes.Written {
+		lines = append(lines, "  "+p+" is out of date")
+	}
+	for _, p := range changes.Removed {
+		lines = append(lines, "  "+p+" is no longer generated")
+	}
+	c.Error(strings.Join(lines, "\n"))
+
+	return console.Exit(1)
+}
+
+// generateWayfinder reads the application's routes and source, and
+// generates their TypeScript with options. It reads the source, not the
+// database, so it needs no service the application connects to.
+func (a *App) generateWayfinder(options wayfinder.Options) (wayfinder.Changes, error) {
+	cfg := a.Config()
+	module := source.Open(cfg.App.BasePath)
+	types, err := module.Types()
+	if err != nil {
+		return wayfinder.Changes{}, err
+	}
+	options.Types = types
+	options.Env = wayfinder.ReadEnv(cfg.App.BasePath)
+	options.Echo = wayfinder.UsesEcho(cfg.App.BasePath)
+
+	return wayfinder.Generate(wayfinder.Convert(a.Routes(), cfg.App.URL, module), options)
+}
+
+// refreshWayfinder regenerates resources/js/wayfinder when serve starts in
+// the local environment of an application with a frontend, so the
+// TypeScript follows the routes. It warns rather than stop serve.
+func (a *App) refreshWayfinder(c *console.Console) {
+	cfg := a.Config()
+	if cfg.App.Env != config.Local {
+		return
+	}
+	frontend := filepath.Join(cfg.App.BasePath, "resources", "js")
+	if info, err := os.Stat(frontend); err != nil || !info.IsDir() {
+		return
+	}
+	base := filepath.Join(frontend, "wayfinder")
+	changes, err := a.generateWayfinder(wayfinder.Options{Base: base})
+	switch {
+	case err != nil:
+		c.Warnf("Wayfinder couldn't update `%s`: %v", base, err)
+	case len(changes.Written)+len(changes.Removed) > 0:
+		c.Infof("Updated %d TypeScript files in `%s`.", len(changes.Written)+len(changes.Removed), base)
+	}
 }
