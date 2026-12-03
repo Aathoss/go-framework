@@ -252,22 +252,19 @@ func parameters(route web.Route, bindings map[string]source.Binding) []Parameter
 }
 
 // Ignore returns routes without those whose name matches one of names or
-// whose URI matches one of urls. In a pattern, * matches anything, as in
-// Laravel's Str::is, so admin.* leaves out every admin route.
-func Ignore(routes []Route, names, urls []string) []Route {
+// whose URI matches one of urls, as Laravel Ranger filters them. In a
+// pattern, * matches anything, as in Laravel's Str::is, so admin.* leaves
+// out every admin route. A URI is matched as Laravel's uri() returns it,
+// without its domain or leading slash, such as posts/{post}.
+func Ignore(routes []web.Route, names, urls []string) []web.Route {
 	if len(names)+len(urls) == 0 {
 		return routes
 	}
 	nameRe, urlRe := patterns(names), patterns(urls)
 
-	return slices.DeleteFunc(slices.Clone(routes), func(r Route) bool {
-		uri := r.URI
-		if rest, ok := strings.CutPrefix(uri, "//"); ok {
-			// A domain route's URI starts with its domain, which Laravel's
-			// uri() leaves out.
-			_, uri, _ = strings.Cut(rest, "/")
-		}
-		if uri = strings.TrimPrefix(uri, "/"); uri == "" {
+	return slices.DeleteFunc(slices.Clone(routes), func(r web.Route) bool {
+		uri := strings.TrimPrefix(r.URI, "/")
+		if uri == "" {
 			uri = "/"
 		}
 

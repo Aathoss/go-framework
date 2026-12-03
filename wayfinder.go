@@ -3,6 +3,7 @@ package laravel
 import (
 	"context"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,8 @@ type wayfinderGenerateCommand struct {
 
 	path, basePath, appPath string
 	fresh, check            bool
+	// The Wayfinder Vite plugin's flags, which config.Wayfinder replaces.
+	skipActions, skipRoutes, withForm, skipDatabase bool
 }
 
 func (*wayfinderGenerateCommand) Name() string { return "wayfinder:generate" }
@@ -35,6 +38,10 @@ func (w *wayfinderGenerateCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&w.appPath, "app-path", "", "Comma-separated `directories` whose packages to read for types, the whole module by default")
 	flags.BoolVar(&w.fresh, "fresh", false, "Accepted for parity with PHP Wayfinder; every run reads the source afresh")
 	flags.BoolVar(&w.check, "check", false, "Write nothing, and fail if any file is out of date")
+	flags.BoolVar(&w.skipActions, "skip-actions", false, "Skip the handlers' files, as WAYFINDER_GENERATE_ROUTE_ACTIONS=false does, for the Wayfinder Vite plugin")
+	flags.BoolVar(&w.skipRoutes, "skip-routes", false, "Skip the named routes' files, as WAYFINDER_GENERATE_NAMED_ROUTES=false does, for the Wayfinder Vite plugin")
+	flags.BoolVar(&w.withForm, "with-form", false, "Accepted for the Wayfinder Vite plugin; WAYFINDER_GENERATE_FORM_VARIANT decides the form variants")
+	flags.BoolVar(&w.skipDatabase, "skip-database", false, "Accepted for the Wayfinder Vite plugin; types never come from the database")
 }
 
 func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) error {
@@ -52,7 +59,8 @@ func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) er
 			appPaths = append(appPaths, p)
 		}
 	}
-	changes, err := w.app.generateWayfinder(wayfinder.Options{Base: base, Check: w.check}, w.basePath, appPaths)
+	options := wayfinder.Options{Base: base, Check: w.check, SkipActions: w.skipActions, SkipRoutes: w.skipRoutes}
+	changes, err := w.app.generateWayfinder(options, w.basePath, appPaths)
 	if err != nil {
 		return err
 	}
@@ -89,35 +97,36 @@ func (a *App) generateWayfinder(options wayfinder.Options, basePath string, appP
 	wf := cfg.Wayfinder
 	if basePath == "" {
 		basePath = cfg.App.BasePath
-	} else if !filepath.IsAbs(basePath) {
-		basePath = filepath.Join(cfg.App.BasePath, basePath)
+	} else {
+		if !filepath.IsAbs(basePath) {
+			basePath = filepath.Join(cfg.App.BasePath, basePath)
+		}
+		if _, err := os.Stat(filepath.Join(basePath, "go.mod")); err != nil {
+			return wayfinder.Changes{}, fmt.Errorf("the base path `%s` isn't a Go module: it has no go.mod", basePath)
+		}
 	}
 	module := source.Open(basePath)
-	types, err := module.Types(source.TypeOptions{SkipModels: !wf.Models, SkipEnums: !wf.Enums, AppPaths: appPaths})
+	types, err := module.Types(source.TypeOptions{
+		SkipModels: !wf.Models, SkipEnums: !wf.Enums,
+		SkipShared: !wf.InertiaSharedData, SkipChannels: !wf.BroadcastChannels, SkipEvents: !wf.BroadcastEvents,
+		AppPaths: appPaths,
+	})
 	if err != nil {
 		return wayfinder.Changes{}, err
 	}
-	if !wf.InertiaSharedData {
-		types.Shared = ""
-	}
-	if !wf.BroadcastChannels {
-		types.Channels = nil
-	}
-	if !wf.BroadcastEvents {
-		types.Events = nil
-	}
 	options.Types = types
-	options.SkipActions, options.SkipRoutes, options.SkipForms = !wf.Actions, !wf.Named, !wf.FormVariant
+	options.SkipActions = options.SkipActions || !wf.Actions
+	options.SkipRoutes = options.SkipRoutes || !wf.Named
+	options.SkipForms, options.SkipEnums = !wf.FormVariant, !wf.Enums
 	options.InertiaComponent = wf.InertiaComponent
 	if wf.EnvironmentVariables {
 		options.Env = wayfinder.ReadEnv(basePath)
 	}
 	options.Echo = wayfinder.UsesEcho(basePath)
 
-	routes := wayfinder.Convert(a.Routes(), cfg.App.URL, module)
-	routes = wayfinder.Ignore(routes, wf.IgnoreNames, wf.IgnoreURLs)
+	routes := wayfinder.Ignore(a.Routes(), wf.IgnoreNames, wf.IgnoreURLs)
 
-	return wayfinder.Generate(routes, options)
+	return wayfinder.Generate(wayfinder.Convert(routes, cfg.App.URL, module), options)
 }
 
 // refreshWayfinder regenerates resources/js/wayfinder when serve starts in

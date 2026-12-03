@@ -139,11 +139,13 @@ func TestGeneratePrefixesTheAppURLPath(t *testing.T) {
 
 func TestGenerateFollowsTheWayfinderConfig(t *testing.T) {
 	dir := generateWith(t, func(cfg *config.Config) {
+		// Patterns match the URI without APP_URL's path, as Laravel's uri().
+		cfg.App.URL = "https://example.com/app"
 		cfg.Wayfinder.Actions = false
 		cfg.Wayfinder.FormVariant = false
 		cfg.Wayfinder.IgnoreNames = []string{"admin.*"}
 		cfg.Wayfinder.IgnoreURLs = []string{"teams/*"}
-	}, "--fresh")
+	}, "--fresh", "--with-form", "--skip-database")
 
 	if _, err := os.Stat(filepath.Join(dir, "go_laravel_com/internal/wayfinder/testapp/handlers")); !os.IsNotExist(err) {
 		t.Errorf("Actions off wrote the handlers' files: %v", err)
@@ -242,4 +244,27 @@ func wayfinderApp(t *testing.T, env config.Environment, basePath string) *larave
 	}
 
 	return app
+}
+
+func TestGenerateTakesTheVitePluginsSkipFlags(t *testing.T) {
+	dir := generate(t, "http://localhost", "--skip-routes")
+
+	if _, err := os.Stat(filepath.Join(dir, "routes")); !os.IsNotExist(err) {
+		t.Errorf("--skip-routes wrote the routes directory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, handlers+"posts.ts")); err != nil {
+		t.Errorf("--skip-routes left out the handlers' files: %v", err)
+	}
+}
+
+func TestGenerateFailsOnABasePathThatIsntAModule(t *testing.T) {
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := wayfinderApp(t, config.Testing, root)
+	err = app.Call(t.Context(), console.New(nil, &bytes.Buffer{}, &bytes.Buffer{}), "wayfinder:generate", "--path="+t.TempDir(), "--base-path=docs")
+	if err == nil || !strings.Contains(err.Error(), "isn't a Go module") {
+		t.Errorf("--base-path=docs = %v, want it to fail", err)
+	}
 }
