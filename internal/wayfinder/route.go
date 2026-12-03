@@ -1,43 +1,49 @@
 package wayfinder
 
-import (
-	"slices"
-	"strings"
-)
-
-// Route is one route as PHP Wayfinder's Route class describes it. An adapter
-// fills it from a framework's route table.
+// Route is one route as Laravel Ranger describes it to PHP Wayfinder. An
+// adapter fills it from a framework's route table.
 type Route struct {
 	// Controller is the handler's qualified name, such as
 	// \App\Http\Controllers\PostController, or \Closure.
 	Controller string `json:"controller"`
-	// See, when set, replaces Controller::method in the @see tag, such as
-	// app/handlers/users.Show for a Go handler.
+	// See, when set, replaces Controller::Method in the @see tag, such as
+	// app/handlers/posts.Show for a Go handler.
 	See string `json:"see,omitempty"`
+	// HasController reports whether the route has an action file.
+	HasController bool `json:"hasController"`
 	// Namespace is the dotted path of the action's file, such as
-	// App.Http.Controllers.PostController, or "" when there is no action.
+	// App.Http.Controllers.PostController.
 	Namespace string `json:"namespace"`
-	// Action groups the routes that share a handler method within a
-	// namespace, such as show or __invoke.
-	Action string `json:"action"`
 	// Invokable reports whether the handler is the whole controller.
 	Invokable bool `json:"invokable"`
-	// Method is the action's JavaScript name and OriginalMethod the name it
-	// was made safe from, such as deleteMethod and delete.
-	Method         string `json:"method"`
-	OriginalMethod string `json:"originalMethod"`
-	// Name is the route's name, or "" when it has none. NamedMethod is the
-	// JavaScript name of its last segment.
-	Name        string `json:"name"`
-	NamedMethod string `json:"namedMethod"`
+	// Method is the handler's method, such as show or __invoke.
+	Method string `json:"method"`
+	// Name is the route's name, or "" when it has none.
+	Name string `json:"name"`
 	// Path and Line locate the handler's source for the @see tag.
 	Path string `json:"path"`
 	Line int    `json:"line"`
 	// URI is the full URI, including its domain, with optional placeholders
 	// such as {page?}.
 	URI        string      `json:"uri"`
-	Verbs      []string    `json:"verbs"`
+	Verbs      []Verb      `json:"verbs"`
 	Parameters []Parameter `json:"parameters"`
+}
+
+// Verb is an HTTP method the route answers and the one an HTML form sends
+// for it.
+type Verb struct {
+	Actual   string `json:"actual"`
+	FormSafe string `json:"formSafe"`
+}
+
+// NewVerb returns method as Ranger's Verb describes it.
+func NewVerb(method string) Verb {
+	if method == "get" || method == "head" || method == "options" {
+		return Verb{Actual: method, FormSafe: "get"}
+	}
+
+	return Verb{Actual: method, FormSafe: "post"}
 }
 
 // Parameter is one of a route's parameters.
@@ -49,42 +55,12 @@ type Parameter struct {
 	Key string `json:"key"`
 	// Default is the value used when the parameter is missing, or nil.
 	Default *string `json:"default"`
-	// Types is the parameter's TypeScript type, such as string | number.
-	Types string `json:"types"`
-}
-
-func (p Parameter) placeholder() string {
-	if p.Optional {
-		return "{" + p.Name + "?}"
-	}
-
-	return "{" + p.Name + "}"
-}
-
-func (r Route) quotedURI() string {
-	return jsString(r.URI, false)
-}
-
-// verbPrefixedURI is the dictionary key of a route that shares its URI with
-// another route to the same action, such as 'get /exports/{report}'.
-func (r Route) verbPrefixedURI() string {
-	verbs := r.Verbs
-	if slices.Contains(verbs, "get") {
-		verbs = slices.DeleteFunc(slices.Clone(verbs), func(verb string) bool { return verb == "head" })
-	}
-
-	return jsString(strings.Join(verbs, "|")+" "+r.URI, false)
-}
-
-func (r Route) hasOptional() bool {
-	return slices.ContainsFunc(r.Parameters, func(p Parameter) bool { return p.Optional })
-}
-
-// formSafe is the method an HTML form uses for verb.
-func formSafe(verb string) string {
-	if verb == "get" || verb == "head" || verb == "options" {
-		return "get"
-	}
-
-	return "post"
+	// Placeholder is the parameter as the URI writes it, such as {page?}.
+	Placeholder string `json:"placeholder"`
+	// Types are the TypeScript types the parameter accepts directly, and
+	// KeyTypes the types of the bound model's key, which may include null.
+	Types    []string `json:"types"`
+	KeyTypes []string `json:"keyTypes"`
+	// NullableKey reports whether the key's column may be null.
+	NullableKey bool `json:"nullableKey"`
 }

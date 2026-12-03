@@ -40,7 +40,7 @@ func generate(t *testing.T, appURL string, args ...string) string {
 	if err := app.Call(t.Context(), console.New(nil, &out, &errs), args...); err != nil {
 		t.Fatalf("wayfinder:generate: %v\n%s", err, errs.String())
 	}
-	if !strings.Contains(errs.String(), "[Wayfinder] Generated routes in "+filepath.Join(dir, "routes")) {
+	if !strings.Contains(errs.String(), "[Wayfinder] Generated TypeScript in "+dir) {
 		t.Errorf("output = %q", errs.String())
 	}
 
@@ -57,23 +57,23 @@ func read(t *testing.T, path string) string {
 	return string(data)
 }
 
-const handlers = "actions/go_laravel_com/internal/wayfinder/testapp/handlers/"
+const handlers = "go_laravel_com/internal/wayfinder/testapp/handlers/"
 
 func TestGenerate(t *testing.T) {
 	dir := generate(t, "http://localhost")
 
 	posts := read(t, filepath.Join(dir, handlers+"posts.ts"))
 	for _, want := range []string{
-		"* @see go.laravel.com/internal/wayfinder/testapp/handlers/posts.Show\n* @see internal/wayfinder/testapp/handlers/posts/posts.go:15\n",
+		" * @see go.laravel.com/internal/wayfinder/testapp/handlers/posts.Show\n * @see internal/wayfinder/testapp/handlers/posts/posts.go:15\n",
 		"export const show = (args: { post: number | { id: number } }",
 		"export const byPermalink = (args: { post: string | { permalink: string } }",
 		"export const team = (args: { team: string | { slug: string } }",
 		"export const deleteMethod = (args: { post: string | number }",
-		"const posts = { index, show, deleteMethod, byPermalink, team, archive, comment, tag, delete: deleteMethod }",
+		"const posts = {\n    index,\n    show,\n    delete: deleteMethod,\n    byPermalink,\n    team,\n    archive,\n    comment,\n    tag,\n}",
 		"export const comment = (args: { comment: number | { id: number } }",
 		"(args: { tag: number | { score: number } }",
-		"export const archive = {\n    '/archive': archive",
-		"export const index = {\n    '//{team}.example.com/home': index",
+		"export const archive = {\n    \"/archive\": archive",
+		"export const index = {\n    \"//{team}.example.com/home\": index",
 	} {
 		if !strings.Contains(posts, want) {
 			t.Errorf("posts.ts is missing %q", want)
@@ -88,12 +88,12 @@ func TestGenerate(t *testing.T) {
 			t.Errorf("%s is missing %q:\n%s", file, want, got)
 		}
 	}
-	if entries, _ := os.ReadDir(filepath.Join(dir, "actions")); len(entries) != 1 {
-		t.Errorf("actions holds %v, want only go_laravel_com: standard handlers have no actions", entries)
+	if entries, _ := os.ReadDir(dir); len(entries) != 3 {
+		t.Errorf("%s holds %v, want only go_laravel_com, routes, and index.ts: standard handlers have no actions", dir, entries)
 	}
 
 	routes := read(t, filepath.Join(dir, "routes/index.ts"))
-	if !strings.Contains(routes, "* @see internal/wayfinder/testapp/routes.go:28\n* @route '/about'\n*/\nexport const about = ") {
+	if !strings.Contains(routes, " * @see internal/wayfinder/testapp/routes.go:28\n * @route \"/about\"\n */\nexport const about = ") {
 		t.Errorf("routes/index.ts has no about route pointing at its closure:\n%s", routes)
 	}
 	if !strings.Contains(routes, "export const hook = ") {
@@ -110,18 +110,18 @@ func TestGenerate(t *testing.T) {
 func TestGeneratePrefixesTheAppURLPath(t *testing.T) {
 	dir := generate(t, "https://example.com/app/")
 
-	if posts := read(t, filepath.Join(dir, "routes/posts/index.ts")); !strings.Contains(posts, "url: '/app/posts/{post}',") {
+	if posts := read(t, filepath.Join(dir, "routes/posts/index.ts")); !strings.Contains(posts, "url: \"/app/posts/{post}\",") {
 		t.Errorf("routes/posts/index.ts does not prefix /app:\n%s", posts)
 	}
 }
 
 func TestGenerateFlags(t *testing.T) {
-	dir := generate(t, "http://localhost", "--skip-actions", "--with-form")
+	dir := generate(t, "http://localhost", "--skip-actions", "--skip-forms")
 
-	if _, err := os.Stat(filepath.Join(dir, "actions")); !os.IsNotExist(err) {
-		t.Errorf("--skip-actions wrote actions: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "go_laravel_com")); !os.IsNotExist(err) {
+		t.Errorf("--skip-actions wrote the handlers' files: %v", err)
 	}
-	if posts := read(t, filepath.Join(dir, "routes/posts/index.ts")); !strings.Contains(posts, "destroy.form = destroyForm") {
-		t.Error("--with-form wrote no form variants")
+	if posts := read(t, filepath.Join(dir, "routes/posts/index.ts")); strings.Contains(posts, ".form = ") {
+		t.Error("--skip-forms wrote form variants")
 	}
 }

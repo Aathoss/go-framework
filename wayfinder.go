@@ -14,9 +14,9 @@ import (
 type wayfinderGenerateCommand struct {
 	app *App
 
-	path                                  string
-	skipActions, skipRoutes, skipDatabase bool
-	withForm                              bool
+	path                               string
+	skipActions, skipRoutes, skipForms bool
+	skipDatabase                       bool
 }
 
 func (*wayfinderGenerateCommand) Name() string { return "wayfinder:generate" }
@@ -26,18 +26,18 @@ func (*wayfinderGenerateCommand) Description() string {
 }
 
 func (w *wayfinderGenerateCommand) Flags(flags *flag.FlagSet) {
-	flags.StringVar(&w.path, "path", "", "The `directory` to write into, resources/js by default")
-	flags.BoolVar(&w.skipActions, "skip-actions", false, "Skip generating the actions directory")
-	flags.BoolVar(&w.skipRoutes, "skip-routes", false, "Skip generating the routes directory")
+	flags.StringVar(&w.path, "path", "", "The `directory` to write into, resources/js/wayfinder by default")
+	flags.BoolVar(&w.skipActions, "skip-actions", false, "Skip generating the handlers' files")
+	flags.BoolVar(&w.skipRoutes, "skip-routes", false, "Skip generating the named routes' files")
 	flags.BoolVar(&w.skipDatabase, "skip-database", false, "Accepted for parity with PHP Wayfinder; model types always come from the source")
-	flags.BoolVar(&w.withForm, "with-form", false, "Add .form variants for HTML forms")
+	flags.BoolVar(&w.skipForms, "skip-forms", false, "Skip the .form variants for HTML forms")
 }
 
 func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) error {
 	cfg := w.app.Config()
 	base := w.path
 	if base == "" {
-		base = filepath.Join(cfg.App.BasePath, "resources", "js")
+		base = filepath.Join(cfg.App.BasePath, "resources", "js", "wayfinder")
 	} else if !filepath.IsAbs(base) {
 		base = filepath.Join(cfg.App.BasePath, base)
 	}
@@ -47,18 +47,13 @@ func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) er
 		Base:        base,
 		SkipActions: w.skipActions,
 		SkipRoutes:  w.skipRoutes,
-		WithForm:    w.withForm,
+		SkipForms:   w.skipForms,
 	})
 	if err != nil {
 		return err
 	}
 
-	if !w.skipActions {
-		c.Info("[Wayfinder] Generated actions in " + filepath.Join(base, "actions"))
-	}
-	if !w.skipRoutes {
-		c.Info("[Wayfinder] Generated routes in " + filepath.Join(base, "routes"))
-	}
+	c.Info("[Wayfinder] Generated TypeScript in " + base)
 
 	return nil
 }

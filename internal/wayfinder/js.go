@@ -8,18 +8,6 @@ import (
 
 const hexDigits = "0123456789abcdef"
 
-// jsString quotes s as Laravel's Js::from does. escapeSlashes false matches
-// JSON_UNESCAPED_SLASHES.
-func jsString(s string, escapeSlashes bool) string {
-	var b strings.Builder
-	b.Grow(len(s) + 2)
-	b.WriteByte('\'')
-	encodeJSON(&b, s, true, escapeSlashes)
-	b.WriteByte('\'')
-
-	return b.String()
-}
-
 // jsonList encodes values as PHP's json_encode does with no flags.
 func jsonList(values []string) string {
 	var b strings.Builder
@@ -95,7 +83,3 @@ func writeUnicodeEscape(b *strings.Builder, r rune) {
 	b.WriteByte(hexDigits[r>>4&0xF])
 	b.WriteByte(hexDigits[r&0xF])
 }
-
-// htmlEscaper matches Blade's {{ }} echo, PHP's htmlspecialchars with
-// ENT_QUOTES.
-var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#039;")

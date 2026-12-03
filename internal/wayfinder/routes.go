@@ -53,27 +53,25 @@ func convertRoute(route web.Route, prefix string, module *source.Module) Route {
 	converted := Route{
 		Controller: `\Closure`,
 		See:        route.Handler,
+		Method:     "__invoke",
 		Path:       handler.Path,
 		Line:       handler.Line,
 		URI:        uri(route, prefix),
 		Verbs:      verbs(route.Methods),
 		Parameters: parameters(route, handler.Bindings),
 	}
-	if name := route.Name; name != "" && !strings.HasSuffix(name, ".") {
+	if name := route.Name; !strings.HasSuffix(name, ".") {
 		converted.Name = name
-		converted.NamedMethod = SafeMethod(name[strings.LastIndexByte(name, '.')+1:], "Method")
 	}
 
 	namespace, function, ok := action(route.Handler)
 	if route.Standard || !ok {
 		return converted
 	}
-	original := lowerCamel(function)
 	converted.Controller = route.Handler
+	converted.HasController = true
 	converted.Namespace = namespace
-	converted.Action = function
-	converted.OriginalMethod = original
-	converted.Method = SafeMethod(original, "Method")
+	converted.Method = lowerCamel(function)
 
 	return converted
 }
@@ -126,9 +124,9 @@ func lowerCamel(name string) string {
 // verbs lowercases a route's methods. The router inserts HEAD right after
 // GET, and Laravel appends it last, so a HEAD there moves to the end. That
 // also moves a HEAD listed there explicitly, which Laravel would keep.
-func verbs(methods []string) []string {
+func verbs(methods []string) []Verb {
 	if len(methods) == 0 {
-		return anyMethod
+		return toVerbs(anyMethod)
 	}
 	lowered := make([]string, 0, len(methods))
 	for _, method := range methods {
@@ -138,7 +136,16 @@ func verbs(methods []string) []string {
 		lowered = append(slices.Delete(lowered, get+1, get+2), "head")
 	}
 
-	return lowered
+	return toVerbs(lowered)
+}
+
+func toVerbs(methods []string) []Verb {
+	verbs := make([]Verb, len(methods))
+	for i, method := range methods {
+		verbs[i] = NewVerb(method)
+	}
+
+	return verbs
 }
 
 // uri returns the route's URI as PHP Wayfinder writes it: the APP_URL path
@@ -191,19 +198,24 @@ func parameters(route web.Route, bindings map[string]source.Binding) []Parameter
 	var params []Parameter
 	for _, match := range placeholder.FindAllStringSubmatch(route.Domain+route.URI, -1) {
 		param := Parameter{
-			Name:     match[1],
-			Optional: match[2] == "?",
-			Key:      match[3],
-			Types:    "string | number",
+			Name:        match[1],
+			Optional:    match[2] == "?",
+			Key:         match[3],
+			Placeholder: "{" + match[1] + "}",
+			Types:       []string{"string", "number"},
+		}
+		if param.Optional {
+			param.Placeholder = "{" + match[1] + "?}"
 		}
 		if binding, ok := bindings[param.Name]; ok {
 			if param.Key == "" {
 				param.Key = binding.Key
 			}
 			if columnType, ok := binding.Columns[param.Key]; ok {
-				param.Types = columnType
+				param.Types = []string{columnType}
 			}
 		}
+		param.KeyTypes = param.Types
 		params = append(params, param)
 	}
 

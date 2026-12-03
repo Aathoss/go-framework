@@ -1,9 +1,9 @@
+export type QueryParamValue = string | number | boolean;
+
 export type QueryParams = {
     [key: string]:
-        | string
-        | number
-        | boolean
-        | (string | number)[]
+        | QueryParamValue
+        | readonly QueryParamValue[]
         | null
         | undefined
         | QueryParams;
@@ -15,13 +15,21 @@ type UrlDefaults = Record<string, unknown>;
 
 let urlDefaults: () => UrlDefaults = () => ({});
 
-export type RouteDefinition<TMethod extends Method | Method[]> = {
+export type RouteDefinition<
+    TMethod extends Method | Method[],
+    TComponent extends string | Record<string, string> | undefined = undefined,
+> = {
     url: string;
+    component?: TComponent;
 } & (TMethod extends Method[] ? { methods: TMethod } : { method: TMethod });
 
-export type RouteFormDefinition<TMethod extends Method> = {
+export type RouteFormDefinition<
+    TMethod extends Method,
+    TComponent extends string | Record<string, string> | undefined = undefined,
+> = {
     action: string;
     method: TMethod;
+    component?: TComponent;
 };
 
 export type RouteQueryOptions = {
@@ -29,7 +37,17 @@ export type RouteQueryOptions = {
     mergeQuery?: QueryParams;
 };
 
-const getValue = (value: string | number | boolean) => {
+export const formSafeOptions = (
+    method: Method,
+    options?: RouteQueryOptions,
+): RouteQueryOptions => ({
+    [options?.mergeQuery ? "mergeQuery" : "query"]: {
+        _method: method.toUpperCase(),
+        ...(options?.query ?? options?.mergeQuery),
+    },
+});
+
+const getValue = (value: QueryParamValue) => {
     if (value === true) {
         return "1";
     }
@@ -41,17 +59,23 @@ const getValue = (value: string | number | boolean) => {
     return value.toString();
 };
 
+const isQueryParamArray = (
+    value: unknown,
+): value is readonly QueryParamValue[] => Array.isArray(value);
+
 const addNestedParams = (
     obj: QueryParams,
     prefix: string,
     params: URLSearchParams,
 ) => {
     Object.entries(obj).forEach(([subKey, value]) => {
-        if (value === undefined) return;
+        if (value === undefined) {
+            return;
+        }
 
         const paramKey = `${prefix}[${subKey}]`;
 
-        if (Array.isArray(value)) {
+        if (isQueryParamArray(value)) {
             value.forEach((v) => params.append(`${paramKey}[]`, getValue(v)));
         } else if (value !== null && typeof value === "object") {
             addNestedParams(value, paramKey, params);
@@ -98,9 +122,9 @@ export const queryParams = (options?: RouteQueryOptions) => {
             continue;
         }
 
-        if (Array.isArray(queryValue)) {
+        if (isQueryParamArray(queryValue)) {
             queryValue.forEach((value) => {
-                params.append(`${key}[]`, value.toString());
+                params.append(`${key}[]`, getValue(value));
             });
         } else if (typeof queryValue === "object") {
             addNestedParams(queryValue, key, params);
@@ -112,6 +136,42 @@ export const queryParams = (options?: RouteQueryOptions) => {
     const str = params.toString();
 
     return str.length > 0 ? `?${str}` : "";
+};
+
+export const validateParameters = (
+    args: Record<string, unknown> | undefined,
+    optional: string[],
+) => {
+    const missing = optional.filter((key) => {
+        const value = args?.[key];
+
+        return (
+            value === undefined ||
+            value === null ||
+            value === "" ||
+            value === false
+        );
+    });
+    const expectedMissing = optional.slice(missing.length * -1);
+
+    for (let i = 0; i < missing.length; i++) {
+        if (missing[i] !== expectedMissing[i]) {
+            throw Error(
+                "Unexpected optional parameters missing. Unable to generate a URL.",
+            );
+        }
+    }
+};
+
+export const requireParameter = <T>(
+    value: T,
+    name: string,
+): Exclude<T, null> => {
+    if (value === null) {
+        throw Error(`Parameter "${name}" is null. Unable to generate a URL.`);
+    }
+
+    return value as Exclude<T, null>;
 };
 
 export const setUrlDefaults = (params: UrlDefaults | (() => UrlDefaults)) => {
@@ -147,29 +207,4 @@ export const applyUrlDefaults = <T extends UrlDefaults | undefined>(
     }
 
     return existingParams as T;
-};
-
-export const validateParameters = (
-    args: Record<string, unknown> | undefined,
-    optional: string[],
-) => {
-    const missing = optional.filter((key) => {
-        const value = args?.[key];
-
-        return (
-            value === undefined ||
-            value === null ||
-            value === "" ||
-            value === false
-        );
-    });
-    const expectedMissing = optional.slice(missing.length * -1);
-
-    for (let i = 0; i < missing.length; i++) {
-        if (missing[i] !== expectedMissing[i]) {
-            throw Error(
-                "Unexpected optional parameters missing. Unable to generate a URL.",
-            );
-        }
-    }
 };

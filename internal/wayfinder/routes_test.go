@@ -25,7 +25,7 @@ func TestConvert(t *testing.T) {
 	if files.Namespace != "app.handlers.files.Store" || files.Method != "htmlPage" || files.URI != "/files/{path}" {
 		t.Errorf("files = %s %s %s, want app.handlers.files.Store htmlPage /files/{path}", files.Namespace, files.Method, files.URI)
 	}
-	if !slices.Equal(files.Verbs, []string{"get", "head"}) {
+	if !slices.Equal(files.Verbs, toVerbs([]string{"get", "head"})) {
 		t.Errorf("files verbs = %v", files.Verbs)
 	}
 
@@ -38,7 +38,7 @@ func TestConvert(t *testing.T) {
 	}
 
 	hook := routes[2]
-	if hook.Namespace != "" || hook.Controller != `\Closure` || !slices.Equal(hook.Verbs, anyMethod) {
+	if hook.Namespace != "" || hook.Controller != `\Closure` || !slices.Equal(hook.Verbs, toVerbs(anyMethod)) {
 		t.Errorf("hook = %q %q %v, want a closure answering every verb", hook.Namespace, hook.Controller, hook.Verbs)
 	}
 
@@ -106,7 +106,7 @@ func TestVerbsAppendHeadLikeLaravel(t *testing.T) {
 		{[]string{"HEAD", "GET"}, []string{"head", "get"}},
 		{[]string{"DELETE"}, []string{"delete"}},
 	} {
-		if got := verbs(tt.methods); !slices.Equal(got, tt.want) {
+		if got := verbs(tt.methods); !slices.Equal(got, toVerbs(tt.want)) {
 			t.Errorf("verbs(%v) = %v, want %v", tt.methods, got, tt.want)
 		}
 	}

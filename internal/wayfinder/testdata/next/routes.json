@@ -1,0 +1,2869 @@
+[
+    {
+        "controller": "\\App\\Http\\Controllers\\DomainController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DomainController",
+        "invokable": false,
+        "method": "fixedDomain",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/DomainController.php",
+        "line": 7,
+        "uri": "//example.test/fixed-domain/{param}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "param",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{param}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DomainController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DomainController",
+        "invokable": false,
+        "method": "defaultParametersDomain",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/DomainController.php",
+        "line": 12,
+        "uri": "//{defaultDomain}.au/default-parameters-domain/{param}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "defaultDomain",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{defaultDomain}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            },
+            {
+                "name": "param",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{param}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "method": "start",
+        "name": "workbench.start",
+        "path": "/app/vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 18,
+        "uri": "/_workbench",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "method": "login",
+        "name": "workbench.login",
+        "path": "/app/vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 60,
+        "uri": "/_workbench/login/{userId}/{guard?}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "userId",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{userId}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            },
+            {
+                "name": "guard",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "placeholder": "{guard?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "method": "logout",
+        "name": "workbench.logout",
+        "path": "/app/vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 84,
+        "uri": "/_workbench/logout/{guard?}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "guard",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "placeholder": "{guard?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\Orchestra\\Workbench\\Http\\Controllers\\WorkbenchController",
+        "hasController": true,
+        "namespace": "Orchestra.Workbench.Http.Controllers.WorkbenchController",
+        "invokable": false,
+        "method": "user",
+        "name": "workbench.user",
+        "path": "/app/vendor/orchestra/workbench/src/Http/Controllers/WorkbenchController.php",
+        "line": 39,
+        "uri": "/_workbench/user/{guard?}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "guard",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "placeholder": "{guard?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\Inertia\\DevTools\\Http\\EntriesController",
+        "hasController": true,
+        "namespace": "Inertia.DevTools.Http.EntriesController",
+        "invokable": false,
+        "method": "index",
+        "name": "",
+        "path": "/app/vendor/inertiajs/inertia-laravel/src/DevTools/Http/EntriesController.php",
+        "line": 17,
+        "uri": "/_inertia/devtools/entries",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Inertia\\DevTools\\Http\\EntriesController",
+        "hasController": true,
+        "namespace": "Inertia.DevTools.Http.EntriesController",
+        "invokable": false,
+        "method": "show",
+        "name": "",
+        "path": "/app/vendor/inertiajs/inertia-laravel/src/DevTools/Http/EntriesController.php",
+        "line": 37,
+        "uri": "/_inertia/devtools/entries/{id}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "id",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{id}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "home",
+        "path": "/app/workbench/routes/web.php",
+        "line": 63,
+        "uri": "/",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "",
+        "path": "/app/workbench/routes/web.php",
+        "line": 39,
+        "uri": "/closure",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "export",
+        "path": "/app/workbench/routes/web.php",
+        "line": 40,
+        "uri": "/export/{report}/{export}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "report",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{report}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            },
+            {
+                "name": "export",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{export}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InvokableController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InvokableController",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/InvokableController.php",
+        "line": 7,
+        "uri": "/invokable-controller",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\NamedInvokableController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.NamedInvokableController",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "invokable",
+        "path": "/app/workbench/app/Http/Controllers/NamedInvokableController.php",
+        "line": 7,
+        "uri": "/named-invokable-controller",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InvokablePlusController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InvokablePlusController",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/InvokablePlusController.php",
+        "line": 7,
+        "uri": "/invokable-plus-controller",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InvokablePlusController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InvokablePlusController",
+        "invokable": false,
+        "method": "store",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/InvokablePlusController.php",
+        "line": 12,
+        "uri": "/invokable-plus-controller",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\PostController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.PostController",
+        "invokable": false,
+        "method": "index",
+        "name": "posts.index",
+        "path": "/app/workbench/app/Http/Controllers/PostController.php",
+        "line": 9,
+        "uri": "/posts",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\PostController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.PostController",
+        "invokable": false,
+        "method": "create",
+        "name": "posts.create",
+        "path": "/app/workbench/app/Http/Controllers/PostController.php",
+        "line": 14,
+        "uri": "/posts/create",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\PostController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.PostController",
+        "invokable": false,
+        "method": "store",
+        "name": "posts.store",
+        "path": "/app/workbench/app/Http/Controllers/PostController.php",
+        "line": 19,
+        "uri": "/posts",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\PostController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.PostController",
+        "invokable": false,
+        "method": "show",
+        "name": "posts.show",
+        "path": "/app/workbench/app/Http/Controllers/PostController.php",
+        "line": 24,
+        "uri": "/posts/{post}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "post",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{post}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\PostController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.PostController",
+        "invokable": false,
+        "method": "edit",
+        "name": "posts.edit",
+        "path": "/app/workbench/app/Http/Controllers/PostController.php",
+        "line": 29,
+        "uri": "/posts/{post}/edit",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "post",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{post}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\PostController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.PostController",
+        "invokable": false,
+        "method": "update",
+        "name": "posts.update",
+        "path": "/app/workbench/app/Http/Controllers/PostController.php",
+        "line": 34,
+        "uri": "/posts/{post}",
+        "verbs": [
+            {
+                "actual": "patch",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "post",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{post}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\PostController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.PostController",
+        "invokable": false,
+        "method": "destroy",
+        "name": "posts.destroy",
+        "path": "/app/workbench/app/Http/Controllers/PostController.php",
+        "line": 39,
+        "uri": "/posts/{post}",
+        "verbs": [
+            {
+                "actual": "delete",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "post",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{post}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\EloquentProductController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.EloquentProductController",
+        "invokable": false,
+        "method": "index",
+        "name": "eloquent-products.index",
+        "path": "/app/workbench/app/Http/Controllers/EloquentProductController.php",
+        "line": 11,
+        "uri": "/eloquent-products",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\EloquentProductController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.EloquentProductController",
+        "invokable": false,
+        "method": "show",
+        "name": "eloquent-products.show",
+        "path": "/app/workbench/app/Http/Controllers/EloquentProductController.php",
+        "line": 18,
+        "uri": "/eloquent-products/{product}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "product",
+                "optional": false,
+                "key": "id",
+                "default": null,
+                "placeholder": "{product}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DateTimeController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DateTimeController",
+        "invokable": false,
+        "method": "show",
+        "name": "date-time.show",
+        "path": "/app/workbench/app/Http/Controllers/DateTimeController.php",
+        "line": 12,
+        "uri": "/date-time",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "dashboard",
+        "path": "/app/workbench/routes/web.php",
+        "line": 59,
+        "uri": "/dashboard",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "invalid#js@name",
+        "path": "/app/workbench/routes/web.php",
+        "line": 67,
+        "uri": "/invalid-js-name",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\OptionalController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.OptionalController",
+        "invokable": false,
+        "method": "optional",
+        "name": "optional",
+        "path": "/app/workbench/app/Http/Controllers/OptionalController.php",
+        "line": 7,
+        "uri": "/optional/{parameter?}",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "parameter",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "placeholder": "{parameter?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\OptionalController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.OptionalController",
+        "invokable": false,
+        "method": "manyOptional",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/OptionalController.php",
+        "line": 12,
+        "uri": "/many-optional/{one?}/{two?}/{three?}",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "one",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "placeholder": "{one?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            },
+            {
+                "name": "two",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "placeholder": "{two?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            },
+            {
+                "name": "three",
+                "optional": true,
+                "key": "",
+                "default": null,
+                "placeholder": "{three?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ModelBindingController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ModelBindingController",
+        "invokable": false,
+        "method": "show",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/ModelBindingController.php",
+        "line": 9,
+        "uri": "/users/{user}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "user",
+                "optional": false,
+                "key": "id",
+                "default": null,
+                "placeholder": "{user}",
+                "types": [
+                    "number"
+                ],
+                "keyTypes": [
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ModelBindingController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ModelBindingController",
+        "invokable": false,
+        "method": "nullableBinding",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/ModelBindingController.php",
+        "line": 14,
+        "uri": "/users/by-token/{user}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "user",
+                "optional": false,
+                "key": "remember_token",
+                "default": null,
+                "placeholder": "{user}",
+                "types": [
+                    "string"
+                ],
+                "keyTypes": [
+                    "string | null"
+                ],
+                "nullableKey": true
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\UrlDefaultsController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.UrlDefaultsController",
+        "invokable": false,
+        "method": "onlyDefaults",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/UrlDefaultsController.php",
+        "line": 7,
+        "uri": "/with-defaults/{locale?}",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "locale",
+                "optional": true,
+                "key": "",
+                "default": "en",
+                "placeholder": "{locale?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\UrlDefaultsController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.UrlDefaultsController",
+        "invokable": false,
+        "method": "mixedDefaults",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/UrlDefaultsController.php",
+        "line": 12,
+        "uri": "/with-defaults/{locale?}/also/{timezone}",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "locale",
+                "optional": true,
+                "key": "",
+                "default": "en",
+                "placeholder": "{locale?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            },
+            {
+                "name": "timezone",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{timezone}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\UrlDefaultsController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.UrlDefaultsController",
+        "invokable": false,
+        "method": "quotedDefaults",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/UrlDefaultsController.php",
+        "line": 17,
+        "uri": "/with-quoted-defaults/{quoted?}",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "quoted",
+                "optional": true,
+                "key": "",
+                "default": "say \"hi\" now",
+                "placeholder": "{quoted?}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\KeyController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.KeyController",
+        "invokable": false,
+        "method": "show",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/KeyController.php",
+        "line": 7,
+        "uri": "/keys/{key}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "key",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{key}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\KeyController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.KeyController",
+        "invokable": false,
+        "method": "edit",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/KeyController.php",
+        "line": 12,
+        "uri": "/keys/{key}/edit",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "key",
+                "optional": false,
+                "key": "uuid",
+                "default": null,
+                "placeholder": "{key}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ParameterNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ParameterNameController",
+        "invokable": false,
+        "method": "camel",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/ParameterNameController.php",
+        "line": 7,
+        "uri": "/parameter-names/{camelCase}/camel",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "camelCase",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{camelCase}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ParameterNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ParameterNameController",
+        "invokable": false,
+        "method": "studly",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/ParameterNameController.php",
+        "line": 12,
+        "uri": "/parameter-names/{StudlyCase}/studly",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "StudlyCase",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{StudlyCase}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ParameterNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ParameterNameController",
+        "invokable": false,
+        "method": "snake",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/ParameterNameController.php",
+        "line": 17,
+        "uri": "/parameter-names/{snake_case}/snake",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "snake_case",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{snake_case}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ParameterNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ParameterNameController",
+        "invokable": false,
+        "method": "screamingSnake",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/ParameterNameController.php",
+        "line": 22,
+        "uri": "/parameter-names/{SCREAMING_SNAKE_CASE}/screaming-snake",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "SCREAMING_SNAKE_CASE",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{SCREAMING_SNAKE_CASE}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\Nested\\NestedController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.Nested.NestedController",
+        "invokable": false,
+        "method": "nested",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/Nested/NestedController.php",
+        "line": 0,
+        "uri": "/nested/controller",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\Nested\\NestedController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.Nested.NestedController",
+        "invokable": false,
+        "method": "child",
+        "name": "nested.child",
+        "path": "/app/workbench/app/Http/Controllers/Nested/NestedController.php",
+        "line": 0,
+        "uri": "/nested/controller/child",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\Nested\\NestedController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.Nested.NestedController",
+        "invokable": false,
+        "method": "grandchild",
+        "name": "nested.child.grandchild",
+        "path": "/app/workbench/app/Http/Controllers/Nested/NestedController.php",
+        "line": 0,
+        "uri": "/nested/controller/child/grandchild",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\TwoRoutesSameActionController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.TwoRoutesSameActionController",
+        "invokable": false,
+        "method": "same",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/TwoRoutesSameActionController.php",
+        "line": 7,
+        "uri": "/two-routes-one-action-1",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\TwoRoutesSameActionController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.TwoRoutesSameActionController",
+        "invokable": false,
+        "method": "same",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/TwoRoutesSameActionController.php",
+        "line": 7,
+        "uri": "/two-routes-one-action-2",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\SharedUriController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.SharedUriController",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/SharedUriController.php",
+        "line": 7,
+        "uri": "/shared-uri/{name}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "name",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{name}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\SharedUriController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.SharedUriController",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/SharedUriController.php",
+        "line": 7,
+        "uri": "/shared-uri/{name}",
+        "verbs": [
+            {
+                "actual": "post",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "name",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{name}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\SharedUriController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.SharedUriController",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/SharedUriController.php",
+        "line": 7,
+        "uri": "/shared-uri/{name}",
+        "verbs": [
+            {
+                "actual": "put",
+                "formSafe": "post"
+            },
+            {
+                "actual": "patch",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "name",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{name}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\SearchController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.SearchController",
+        "invokable": false,
+        "method": "index",
+        "name": "search.index",
+        "path": "/app/workbench/app/Http/Controllers/SearchController.php",
+        "line": 7,
+        "uri": "/search",
+        "verbs": [
+            {
+                "actual": "query",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\SearchController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.SearchController",
+        "invokable": false,
+        "method": "show",
+        "name": "search.show",
+        "path": "/app/workbench/app/Http/Controllers/SearchController.php",
+        "line": 12,
+        "uri": "/search/{type}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "query",
+                "formSafe": "post"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "type",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{type}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DisallowedMethodNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DisallowedMethodNameController",
+        "invokable": false,
+        "method": "delete",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php",
+        "line": 7,
+        "uri": "/disallowed/delete",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DisallowedMethodNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DisallowedMethodNameController",
+        "invokable": false,
+        "method": "404",
+        "name": "disallowed.404",
+        "path": "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php",
+        "line": 0,
+        "uri": "/disallowed/404",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DisallowedMethodNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DisallowedMethodNameController",
+        "invokable": false,
+        "method": "2fa",
+        "name": "2fa.disallowed",
+        "path": "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php",
+        "line": 0,
+        "uri": "/disallowed/2fa",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DisallowedMethodNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DisallowedMethodNameController",
+        "invokable": false,
+        "method": "default",
+        "name": "default.login",
+        "path": "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php",
+        "line": 0,
+        "uri": "/disallowed/default",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DisallowedMethodNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DisallowedMethodNameController",
+        "invokable": false,
+        "method": "public",
+        "name": "public.assets",
+        "path": "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php",
+        "line": 0,
+        "uri": "/disallowed/public",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DisallowedMethodNameController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DisallowedMethodNameController",
+        "invokable": false,
+        "method": "static",
+        "name": "static.files",
+        "path": "/app/workbench/app/Http/Controllers/DisallowedMethodNameController.php",
+        "line": 0,
+        "uri": "/disallowed/static",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\NavigationItemController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.NavigationItemController",
+        "invokable": false,
+        "method": "options",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/NavigationItemController.php",
+        "line": 7,
+        "uri": "/navigation-items/{item}/options",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "item",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{item}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\AnonymousMiddlewareController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.AnonymousMiddlewareController",
+        "invokable": false,
+        "method": "show",
+        "name": "",
+        "path": "/app/workbench/app/Http/Controllers/AnonymousMiddlewareController.php",
+        "line": 16,
+        "uri": "/anonymous-middleware",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "namespaced.my-package.store",
+        "path": "/app/workbench/routes/web.php",
+        "line": 116,
+        "uri": "/package-route",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "my-dashed-route",
+        "path": "/app/workbench/routes/web.php",
+        "line": 120,
+        "uri": "/dashed-route",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "projects.application.customer-sector",
+        "path": "/app/workbench/routes/web.php",
+        "line": 125,
+        "uri": "/projects/application/customer-sector",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "dashed-parent.admin.items",
+        "path": "/app/workbench/routes/web.php",
+        "line": 129,
+        "uri": "/dashed-parent/admin/items",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "api.v1.tasks",
+        "path": "/app/workbench/routes/web.php",
+        "line": 133,
+        "uri": "/api/v1/tasks",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "api.v1.task-status.index",
+        "path": "/app/workbench/routes/web.php",
+        "line": 136,
+        "uri": "/api/v1/tasks/{task}/task-status",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "task",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{task}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InertiaController",
+        "invokable": false,
+        "method": "dashboard",
+        "name": "inertia.dashboard",
+        "path": "/app/workbench/app/Http/Controllers/InertiaController.php",
+        "line": 11,
+        "uri": "/inertia/dashboard",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InertiaController",
+        "invokable": false,
+        "method": "settings",
+        "name": "inertia.settings",
+        "path": "/app/workbench/app/Http/Controllers/InertiaController.php",
+        "line": 31,
+        "uri": "/inertia/settings",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InertiaController",
+        "invokable": false,
+        "method": "profile",
+        "name": "inertia.profile",
+        "path": "/app/workbench/app/Http/Controllers/InertiaController.php",
+        "line": 45,
+        "uri": "/inertia/profile",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InertiaController",
+        "invokable": false,
+        "method": "unsafe",
+        "name": "inertia.unsafe",
+        "path": "/app/workbench/app/Http/Controllers/InertiaController.php",
+        "line": 55,
+        "uri": "/inertia/unsafe",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InertiaController",
+        "invokable": false,
+        "method": "conditional",
+        "name": "inertia.conditional",
+        "path": "/app/workbench/app/Http/Controllers/InertiaController.php",
+        "line": 65,
+        "uri": "/inertia/conditional",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\InertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.InertiaController",
+        "invokable": false,
+        "method": "usersList",
+        "name": "inertia.users-list",
+        "path": "/app/workbench/app/Http/Controllers/InertiaController.php",
+        "line": 23,
+        "uri": "/inertia/users-list",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ModularInertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ModularInertiaController",
+        "invokable": false,
+        "method": "login",
+        "name": "inertia.modular.login",
+        "path": "/app/workbench/app/Http/Controllers/ModularInertiaController.php",
+        "line": 10,
+        "uri": "/inertia/modular/login",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ModularInertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ModularInertiaController",
+        "invokable": false,
+        "method": "register",
+        "name": "inertia.modular.register",
+        "path": "/app/workbench/app/Http/Controllers/ModularInertiaController.php",
+        "line": 17,
+        "uri": "/inertia/modular/register",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DuplicateInertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DuplicateInertiaController",
+        "invokable": false,
+        "method": "duplicate",
+        "name": "inertia.duplicate",
+        "path": "/app/workbench/app/Http/Controllers/DuplicateInertiaController.php",
+        "line": 16,
+        "uri": "/inertia/duplicate",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\DuplicateInertiaController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.DuplicateInertiaController",
+        "invokable": false,
+        "method": "duplicateWithData",
+        "name": "inertia.duplicate.with-data",
+        "path": "/app/workbench/app/Http/Controllers/DuplicateInertiaController.php",
+        "line": 21,
+        "uri": "/inertia/duplicate-with-data",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ApiController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ApiController",
+        "invokable": false,
+        "method": "status",
+        "name": "api.status",
+        "path": "/app/workbench/app/Http/Controllers/ApiController.php",
+        "line": 12,
+        "uri": "/api/status",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ApiController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ApiController",
+        "invokable": false,
+        "method": "users",
+        "name": "api.users",
+        "path": "/app/workbench/app/Http/Controllers/ApiController.php",
+        "line": 24,
+        "uri": "/api/users",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "show",
+        "name": "products.show",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 16,
+        "uri": "/products/{product}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "product",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{product}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "index",
+        "name": "products.index",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 21,
+        "uri": "/products",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "wrapped",
+        "name": "products.wrapped",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 26,
+        "uri": "/products/wrapped",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "unwrapped",
+        "name": "products.unwrapped",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 31,
+        "uri": "/products/unwrapped",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "jsonApi",
+        "name": "categories.jsonApi",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 36,
+        "uri": "/categories/json-api/{category}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "category",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{category}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "jsonApiCollection",
+        "name": "categories.jsonApi.collection",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 41,
+        "uri": "/categories/json-api",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "user",
+        "name": "users-resource.show",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 46,
+        "uri": "/users-resource/{user}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "user",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{user}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "users",
+        "name": "users-resource.index",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 51,
+        "uri": "/users-resource",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\ResourceTestController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.ResourceTestController",
+        "invokable": false,
+        "method": "userJsonApi",
+        "name": "users-json-api.show",
+        "path": "/app/workbench/app/Http/Controllers/ResourceTestController.php",
+        "line": 56,
+        "uri": "/users-json-api/{user}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "user",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{user}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\Prism\\PrismController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.Prism.PrismController",
+        "invokable": false,
+        "method": "index",
+        "name": "prism.index",
+        "path": "/app/workbench/app/Http/Controllers/Prism/PrismController.php",
+        "line": 7,
+        "uri": "/prism",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\Prism\\Prism\\PrismController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.Prism.Prism.PrismController",
+        "invokable": false,
+        "method": "nested",
+        "name": "prism.prism.nested",
+        "path": "/app/workbench/app/Http/Controllers/Prism/Prism/PrismController.php",
+        "line": 7,
+        "uri": "/prism/nested",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\MixedRouteController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.MixedRouteController",
+        "invokable": false,
+        "method": "index",
+        "name": "mixed.items",
+        "path": "/app/workbench/app/Http/Controllers/MixedRouteController.php",
+        "line": 10,
+        "uri": "/mixed/items",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\MixedRouteController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.MixedRouteController",
+        "invokable": false,
+        "method": "edit",
+        "name": "mixed.items.edit",
+        "path": "/app/workbench/app/Http/Controllers/MixedRouteController.php",
+        "line": 17,
+        "uri": "/mixed/items/{item}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "item",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{item}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\MixedRouteController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.MixedRouteController",
+        "invokable": false,
+        "method": "update",
+        "name": "mixed.items.update",
+        "path": "/app/workbench/app/Http/Controllers/MixedRouteController.php",
+        "line": 24,
+        "uri": "/mixed/items/{item}",
+        "verbs": [
+            {
+                "actual": "patch",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "item",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{item}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\SecretsController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.SecretsController",
+        "invokable": false,
+        "method": "index",
+        "name": "secrets.index",
+        "path": "/app/workbench/app/Http/Controllers/SecretsController.php",
+        "line": 13,
+        "uri": "/secrets",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\App\\Http\\Controllers\\SecretsController",
+        "hasController": true,
+        "namespace": "App.Http.Controllers.SecretsController",
+        "invokable": false,
+        "method": "resource",
+        "name": "secrets.resource",
+        "path": "/app/workbench/app/Http/Controllers/SecretsController.php",
+        "line": 27,
+        "uri": "/secrets/resource",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "photos.index",
+        "path": "/app/workbench/routes/web.php",
+        "line": 180,
+        "uri": "/photos",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "photos.index.window",
+        "path": "/app/workbench/routes/web.php",
+        "line": 181,
+        "uri": "/photos/window",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "albums.index.recent",
+        "path": "/app/workbench/routes/web.php",
+        "line": 183,
+        "uri": "/albums/recent",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Illuminate\\Broadcasting\\BroadcastController",
+        "hasController": true,
+        "namespace": "Illuminate.Broadcasting.BroadcastController",
+        "invokable": false,
+        "method": "authenticate",
+        "name": "",
+        "path": "/app/vendor/laravel/framework/src/Illuminate/Broadcasting/BroadcastController.php",
+        "line": 18,
+        "uri": "/broadcasting/auth",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "post",
+                "formSafe": "post"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": []
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "storage.export",
+        "path": "/app/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php",
+        "line": 111,
+        "uri": "/storage/{path}",
+        "verbs": [
+            {
+                "actual": "get",
+                "formSafe": "get"
+            },
+            {
+                "actual": "head",
+                "formSafe": "get"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "path",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{path}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    },
+    {
+        "controller": "\\Closure",
+        "hasController": false,
+        "namespace": "",
+        "invokable": true,
+        "method": "__invoke",
+        "name": "storage.export.upload",
+        "path": "/app/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php",
+        "line": 119,
+        "uri": "/storage/{path}",
+        "verbs": [
+            {
+                "actual": "put",
+                "formSafe": "post"
+            }
+        ],
+        "parameters": [
+            {
+                "name": "path",
+                "optional": false,
+                "key": "",
+                "default": null,
+                "placeholder": "{path}",
+                "types": [
+                    "string",
+                    "number"
+                ],
+                "keyTypes": [
+                    "string",
+                    "number"
+                ],
+                "nullableKey": false
+            }
+        ]
+    }
+]

@@ -11,45 +11,44 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-// Each fixture holds the route values PHP Wayfinder computes for an app and
-// the files PHP generates from them: its workbench, then edge-case probes.
+// The fixture holds the route values that PHP Wayfinder's next branch
+// computes for its workbench, and the files it generates from them, with
+// and without form variants. Its barrels list entries by name.
 func TestGenerateMatchesPHPWayfinder(t *testing.T) {
-	for _, fixture := range []string{"workbench", "probe"} {
-		var routes []Route
-		data, err := os.ReadFile(filepath.Join("testdata", fixture, "routes.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(data, &routes); err != nil {
-			t.Fatal(err)
-		}
+	var routes []Route
+	data, err := os.ReadFile(filepath.Join("testdata", "next", "routes.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &routes); err != nil {
+		t.Fatal(err)
+	}
 
-		for _, withForm := range []bool{false, true} {
-			expected := filepath.Join("testdata", fixture, "expected")
-			if withForm {
-				expected += "-form"
+	for _, skipForms := range []bool{false, true} {
+		expected := filepath.Join("testdata", "next", "expected")
+		if skipForms {
+			expected += "-noform"
+		}
+		t.Run(expected, func(t *testing.T) {
+			base := t.TempDir()
+			if err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
+				t.Fatal(err)
 			}
-			t.Run(expected, func(t *testing.T) {
-				base := t.TempDir()
-				if err := Generate(routes, Options{Base: base, WithForm: withForm}); err != nil {
+			compareTrees(t, readTree(t, expected), readTree(t, base))
+
+			// A second run must rewrite a file changed to text of the same size.
+			for name, content := range readTree(t, base) {
+				if err := os.WriteFile(filepath.Join(base, name), bytes.Repeat([]byte("Z"), len(content)), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				compareTrees(t, readTree(t, expected), readTree(t, base))
 
-				// A second run must rewrite a file changed to text of the same size.
-				for name, content := range readTree(t, base) {
-					if err := os.WriteFile(filepath.Join(base, name), bytes.Repeat([]byte("Z"), len(content)), 0o600); err != nil {
-						t.Fatal(err)
-					}
-
-					break
-				}
-				if err := Generate(routes, Options{Base: base, WithForm: withForm}); err != nil {
-					t.Fatal(err)
-				}
-				compareTrees(t, readTree(t, expected), readTree(t, base))
-			})
-		}
+				break
+			}
+			if err := Generate(routes, Options{Base: base, SkipForms: skipForms}); err != nil {
+				t.Fatal(err)
+			}
+			compareTrees(t, readTree(t, expected), readTree(t, base))
+		})
 	}
 }
 
@@ -85,7 +84,7 @@ func TestGenerateDeletesFilesFromEarlierRuns(t *testing.T) {
 		}
 	}
 
-	routes := []Route{{Controller: `\Closure`, Name: "home", NamedMethod: "home", URI: "/", Verbs: []string{"get", "head"}}}
+	routes := []Route{{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: []Verb{NewVerb("get"), NewVerb("head")}}}
 	if err := Generate(routes, Options{Base: base}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +129,7 @@ func TestGenerateFollowsSymlinkedOutputAndKeepsLinkedDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	routes := []Route{{Controller: `\Closure`, Name: "home", NamedMethod: "home", URI: "/", Verbs: []string{"get", "head"}}}
+	routes := []Route{{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: []Verb{NewVerb("get"), NewVerb("head")}}}
 	if err := Generate(routes, Options{Base: base}); err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +145,7 @@ func TestGenerateFollowsSymlinkedOutputAndKeepsLinkedDirectories(t *testing.T) {
 // BenchmarkGenerate generates PHP Wayfinder's workbench routes, with forms,
 // into a fresh directory each time.
 func BenchmarkGenerate(b *testing.B) {
-	data, err := os.ReadFile(filepath.Join("testdata", "workbench", "routes.json"))
+	data, err := os.ReadFile(filepath.Join("testdata", "next", "routes.json"))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -157,7 +156,7 @@ func BenchmarkGenerate(b *testing.B) {
 
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := Generate(routes, Options{Base: b.TempDir(), WithForm: true}); err != nil {
+		if err := Generate(routes, Options{Base: b.TempDir()}); err != nil {
 			b.Fatal(err)
 		}
 	}
