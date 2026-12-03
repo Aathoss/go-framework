@@ -18,6 +18,14 @@ import (
 
 func generate(t *testing.T, appURL string, args ...string) string {
 	t.Helper()
+
+	return generateWith(t, func(cfg *config.Config) { cfg.App.URL = appURL }, args...)
+}
+
+// generateWith runs wayfinder:generate with args, after configure changes
+// the application's configuration.
+func generateWith(t *testing.T, configure func(*config.Config), args ...string) string {
+	t.Helper()
 	root, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +34,7 @@ func generate(t *testing.T, appURL string, args ...string) string {
 	cfg.App.Env = config.Testing
 	cfg.App.Key = crypt.GenerateKey(cfg.App.Cipher)
 	cfg.App.BasePath = root
-	cfg.App.URL = appURL
+	configure(cfg)
 
 	app, err := laravel.New(laravel.Options{
 		Config: cfg,
@@ -129,14 +137,27 @@ func TestGeneratePrefixesTheAppURLPath(t *testing.T) {
 	}
 }
 
-func TestGenerateFlags(t *testing.T) {
-	dir := generate(t, "http://localhost", "--skip-actions", "--skip-forms", "--with-form")
+func TestGenerateFollowsTheWayfinderConfig(t *testing.T) {
+	dir := generateWith(t, func(cfg *config.Config) {
+		cfg.Wayfinder.Actions = false
+		cfg.Wayfinder.FormVariant = false
+		cfg.Wayfinder.IgnoreNames = []string{"admin.*"}
+		cfg.Wayfinder.IgnoreURLs = []string{"teams/*"}
+	}, "--fresh")
 
 	if _, err := os.Stat(filepath.Join(dir, "go_laravel_com/internal/wayfinder/testapp/handlers")); !os.IsNotExist(err) {
-		t.Errorf("--skip-actions wrote the handlers' files: %v", err)
+		t.Errorf("Actions off wrote the handlers' files: %v", err)
 	}
 	if posts := read(t, filepath.Join(dir, "routes/posts/index.ts")); strings.Contains(posts, ".form = ") {
-		t.Error("--skip-forms wrote form variants")
+		t.Error("FormVariant off wrote form variants")
+	}
+	for _, ignored := range []string{"routes/admin/index.ts", "routes/teams/index.ts"} {
+		if _, err := os.Stat(filepath.Join(dir, ignored)); !os.IsNotExist(err) {
+			t.Errorf("an ignored route wrote %s: %v", ignored, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "routes/team/index.ts")); err != nil {
+		t.Errorf("teams/* left out the domain route team.home: %v", err)
 	}
 }
 

@@ -15,7 +15,7 @@ func plain(ts string) string {
 }
 
 func TestTypes(t *testing.T) {
-	types, err := source.Open("testdata/types").Types()
+	types, err := source.Open("testdata/types").Types(source.TypeOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestTypesRejectsTwoTypesOfOneName(t *testing.T) {
 	}
 	write("go.mod", "module example.com/clash\n")
 	write("a.go", "package clash\n\n//wayfinder:type\ntype A struct{}\n\n//wayfinder:type\n//wayfinder:rename A\ntype B struct{}\n")
-	if _, err := source.Open(dir).Types(); err == nil {
+	if _, err := source.Open(dir).Types(source.TypeOptions{}); err == nil {
 		t.Error("two types named A in one package were accepted")
 	}
 }
@@ -142,7 +142,7 @@ func TestTypesChecksWhatTheSourceCantShow(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			types, err := source.Open(dir).Types()
+			types, err := source.Open(dir).Types(source.TypeOptions{})
 			if (err != nil) != tt.fails {
 				t.Fatalf("Types() error = %v, want failure %t", err, tt.fails)
 			}
@@ -150,5 +150,22 @@ func TestTypesChecksWhatTheSourceCantShow(t *testing.T) {
 				t.Errorf("shared = %q, want %q", types.Shared, tt.shared)
 			}
 		})
+	}
+}
+
+func TestTypesReadsOnlyTheAppPaths(t *testing.T) {
+	all, err := source.Open("testdata/types").Types(source.TypeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Open("testdata/types").Types(source.TypeOptions{AppPaths: []string{"missing"}}); err == nil {
+		t.Error("a missing app path didn't fail")
+	}
+	none, err := source.Open("testdata/types").Types(source.TypeOptions{AppPaths: []string{"models"}, SkipEnums: true, SkipModels: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(none.Decls) >= len(all.Decls) {
+		t.Errorf("limited to models without enums or models, %d types, want fewer than %d", len(none.Decls), len(all.Decls))
 	}
 }

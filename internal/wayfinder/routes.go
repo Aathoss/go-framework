@@ -250,3 +250,40 @@ func parameters(route web.Route, bindings map[string]source.Binding) []Parameter
 
 	return params
 }
+
+// Ignore returns routes without those whose name matches one of names or
+// whose URI matches one of urls. In a pattern, * matches anything, as in
+// Laravel's Str::is, so admin.* leaves out every admin route.
+func Ignore(routes []Route, names, urls []string) []Route {
+	if len(names)+len(urls) == 0 {
+		return routes
+	}
+	nameRe, urlRe := patterns(names), patterns(urls)
+
+	return slices.DeleteFunc(slices.Clone(routes), func(r Route) bool {
+		uri := r.URI
+		if rest, ok := strings.CutPrefix(uri, "//"); ok {
+			// A domain route's URI starts with its domain, which Laravel's
+			// uri() leaves out.
+			_, uri, _ = strings.Cut(rest, "/")
+		}
+		if uri = strings.TrimPrefix(uri, "/"); uri == "" {
+			uri = "/"
+		}
+
+		return r.Name != "" && nameRe != nil && nameRe.MatchString(r.Name) || urlRe != nil && urlRe.MatchString(uri)
+	})
+}
+
+// patterns compiles Str::is patterns into one anchored expression.
+func patterns(list []string) *regexp.Regexp {
+	if len(list) == 0 {
+		return nil
+	}
+	alts := make([]string, len(list))
+	for i, p := range list {
+		alts[i] = strings.ReplaceAll(regexp.QuoteMeta(p), `\*`, ".*")
+	}
+
+	return regexp.MustCompile(`^(?:` + strings.Join(alts, "|") + `)$`)
+}

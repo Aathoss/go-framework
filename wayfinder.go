@@ -19,9 +19,8 @@ import (
 type wayfinderGenerateCommand struct {
 	app *App
 
-	path                               string
-	skipActions, skipRoutes, skipForms bool
-	skipDatabase, withForm, check      bool
+	path, basePath, appPath string
+	fresh, check            bool
 }
 
 func (*wayfinderGenerateCommand) Name() string { return "wayfinder:generate" }
@@ -32,11 +31,9 @@ func (*wayfinderGenerateCommand) Description() string {
 
 func (w *wayfinderGenerateCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&w.path, "path", "", "The `directory` to write into, resources/js/wayfinder by default")
-	flags.BoolVar(&w.skipActions, "skip-actions", false, "Skip generating the handlers' files")
-	flags.BoolVar(&w.skipRoutes, "skip-routes", false, "Skip generating the named routes' files")
-	flags.BoolVar(&w.skipDatabase, "skip-database", false, "Accepted for parity with PHP Wayfinder; model types always come from the source")
-	flags.BoolVar(&w.skipForms, "skip-forms", false, "Skip the .form variants for HTML forms")
-	flags.BoolVar(&w.withForm, "with-form", false, "Accepted for the Wayfinder Vite plugin; form variants are on unless --skip-forms is given")
+	flags.StringVar(&w.basePath, "base-path", "", "The `directory` of the Go module to read, the application's root by default")
+	flags.StringVar(&w.appPath, "app-path", "", "Comma-separated `directories` whose packages to read for types, the whole module by default")
+	flags.BoolVar(&w.fresh, "fresh", false, "Accepted for parity with PHP Wayfinder; every run reads the source afresh")
 	flags.BoolVar(&w.check, "check", false, "Write nothing, and fail if any file is out of date")
 }
 
@@ -49,13 +46,13 @@ func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) er
 		base = filepath.Join(w.app.Config().App.BasePath, base)
 	}
 
-	changes, err := w.app.generateWayfinder(wayfinder.Options{
-		Base:        base,
-		SkipActions: w.skipActions,
-		SkipRoutes:  w.skipRoutes,
-		SkipForms:   w.skipForms,
-		Check:       w.check,
-	})
+	var appPaths []string
+	for p := range strings.SplitSeq(w.appPath, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			appPaths = append(appPaths, p)
+		}
+	}
+	changes, err := w.app.generateWayfinder(wayfinder.Options{Base: base, Check: w.check}, w.basePath, appPaths)
 	if err != nil {
 		return err
 	}
@@ -82,21 +79,45 @@ func (w *wayfinderGenerateCommand) Run(_ context.Context, c *console.Console) er
 	return console.Exit(1)
 }
 
-// generateWayfinder reads the application's routes and source, and
-// generates their TypeScript with options. It reads the source, not the
-// database, so it needs no service the application connects to.
-func (a *App) generateWayfinder(options wayfinder.Options) (wayfinder.Changes, error) {
+// generateWayfinder reads the application's routes and the source of the
+// module at basePath, the application's root when empty, and generates
+// their TypeScript with options and [config.Wayfinder]. appPaths limits
+// the packages read for types. It reads the source, not the database, so
+// it needs no service the application connects to.
+func (a *App) generateWayfinder(options wayfinder.Options, basePath string, appPaths []string) (wayfinder.Changes, error) {
 	cfg := a.Config()
-	module := source.Open(cfg.App.BasePath)
-	types, err := module.Types()
+	wf := cfg.Wayfinder
+	if basePath == "" {
+		basePath = cfg.App.BasePath
+	} else if !filepath.IsAbs(basePath) {
+		basePath = filepath.Join(cfg.App.BasePath, basePath)
+	}
+	module := source.Open(basePath)
+	types, err := module.Types(source.TypeOptions{SkipModels: !wf.Models, SkipEnums: !wf.Enums, AppPaths: appPaths})
 	if err != nil {
 		return wayfinder.Changes{}, err
 	}
+	if !wf.InertiaSharedData {
+		types.Shared = ""
+	}
+	if !wf.BroadcastChannels {
+		types.Channels = nil
+	}
+	if !wf.BroadcastEvents {
+		types.Events = nil
+	}
 	options.Types = types
-	options.Env = wayfinder.ReadEnv(cfg.App.BasePath)
-	options.Echo = wayfinder.UsesEcho(cfg.App.BasePath)
+	options.SkipActions, options.SkipRoutes, options.SkipForms = !wf.Actions, !wf.Named, !wf.FormVariant
+	options.InertiaComponent = wf.InertiaComponent
+	if wf.EnvironmentVariables {
+		options.Env = wayfinder.ReadEnv(basePath)
+	}
+	options.Echo = wayfinder.UsesEcho(basePath)
 
-	return wayfinder.Generate(wayfinder.Convert(a.Routes(), cfg.App.URL, module), options)
+	routes := wayfinder.Convert(a.Routes(), cfg.App.URL, module)
+	routes = wayfinder.Ignore(routes, wf.IgnoreNames, wf.IgnoreURLs)
+
+	return wayfinder.Generate(routes, options)
 }
 
 // refreshWayfinder regenerates resources/js/wayfinder when serve starts in
@@ -112,7 +133,7 @@ func (a *App) refreshWayfinder(c *console.Console) {
 		return
 	}
 	base := filepath.Join(frontend, "wayfinder")
-	changes, err := a.generateWayfinder(wayfinder.Options{Base: base})
+	changes, err := a.generateWayfinder(wayfinder.Options{Base: base}, "", nil)
 	switch {
 	case err != nil:
 		c.Warnf("Wayfinder couldn't update `%s`: %v", base, err)

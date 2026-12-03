@@ -55,10 +55,23 @@ type Event struct {
 	Line int
 }
 
+// TypeOptions chooses which types [Module.Types] looks for. Its zero value
+// looks for all of them in the whole module.
+type TypeOptions struct {
+	// SkipModels doesn't look for the models handlers query, and SkipEnums
+	// for the exported enums. A type something else refers to is still
+	// declared.
+	SkipModels, SkipEnums bool
+	// AppPaths limits the packages read to those in these directories,
+	// absolute or relative to the module's root.
+	AppPaths []string
+}
+
 type analysis struct {
-	m     *Module
-	decls map[typeKey]*declState
-	order []typeKey
+	m       *Module
+	options TypeOptions
+	decls   map[typeKey]*declState
+	order   []typeKey
 	// expanding holds the types being written inline.
 	expanding map[typeKey]bool
 	errs      []error
@@ -71,12 +84,20 @@ var inputMethods = []string{"Validate", "ValidateIn", "Query", "Bind", "JSON"}
 var intoMethods = []string{"ValidateInto", "QueryInto", "BindInto", "JSONInto"}
 
 // Types reads the module's packages and returns their TypeScript.
-func (m *Module) Types() (Types, error) {
-	a := &analysis{m: m, decls: map[typeKey]*declState{}, expanding: map[typeKey]bool{}}
+func (m *Module) Types(options TypeOptions) (Types, error) {
+	for _, dir := range options.AppPaths {
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(m.root, dir)
+		}
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			return Types{}, fmt.Errorf("the app path %s isn't a directory", dir)
+		}
+	}
+	a := &analysis{m: m, options: options, decls: map[typeKey]*declState{}, expanding: map[typeKey]bool{}}
 	out := Types{Requests: map[string]string{}}
 	var forwards []forward
 	var shares []share
-	for _, path := range m.packagePaths() {
+	for _, path := range m.packagePaths(options.AppPaths) {
 		p := m.load(path)
 		if p == nil {
 			continue
@@ -198,9 +219,23 @@ func shadowing(t Types) []error {
 
 // packagePaths lists the import paths of the module's packages, leaving out
 // testdata, vendor, node_modules, hidden directories, and nested modules.
-func (m *Module) packagePaths() []string {
+func (m *Module) packagePaths(within []string) []string {
 	if m.path == "" {
 		return nil
+	}
+	dirs := make([]string, len(within))
+	for i, dir := range within {
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(m.root, dir)
+		}
+		dirs[i] = filepath.Clean(dir)
+	}
+	inside := func(dir string) bool {
+		return len(dirs) == 0 || slices.ContainsFunc(dirs, func(d string) bool {
+			rel, err := filepath.Rel(d, dir)
+
+			return err == nil && filepath.IsLocal(rel)
+		})
 	}
 	var paths []string
 	_ = filepath.WalkDir(m.root, func(dir string, entry os.DirEntry, err error) error {
@@ -217,7 +252,7 @@ func (m *Module) packagePaths() []string {
 			}
 		}
 		rel, err := filepath.Rel(m.root, dir)
-		if err != nil {
+		if err != nil || !inside(filepath.Clean(dir)) {
 			return nil
 		}
 		path := m.path
@@ -254,7 +289,7 @@ func (a *analysis) typeRoots(s scope, file *ast.File) {
 				continue
 			}
 			_, isEnum := enum(s.p, ts)
-			if isEnum && ts.Name.IsExported() || hasDirective(s.p.typeDoc(ts.Name.Name), typeDirective) {
+			if isEnum && ts.Name.IsExported() && !a.options.SkipEnums || hasDirective(s.p.typeDoc(ts.Name.Name), typeDirective) {
 				a.declare(s, s.p, s.path, ts.Name.Name)
 			}
 		}
@@ -314,6 +349,9 @@ func (a *analysis) genericRoot(f fnScope, x ast.Expr, args []ast.Expr, modelName
 		return
 	}
 	if modelName != "" && isIdent(sel.X, modelName) {
+		if a.options.SkipModels {
+			return
+		}
 		for _, arg := range args {
 			a.typeScript(f.s, arg)
 		}
@@ -1061,7 +1099,7 @@ func (a *analysis) forwarded(forwards []forward) []Page {
 		return nil
 	}
 	var pages []Page
-	for _, path := range a.m.packagePaths() {
+	for _, path := range a.m.packagePaths(a.options.AppPaths) {
 		p := a.m.load(path)
 		if p == nil {
 			continue
