@@ -344,7 +344,7 @@ type Changes struct {
 type ForeignFileError struct{ Path string }
 
 func (e *ForeignFileError) Error() string {
-	return e.Path + " exists, and Wayfinder didn't write it: move it, or generate into another directory with --path"
+	return "`" + e.Path + "` exists, and Wayfinder didn't write it, so move it out of the way first"
 }
 
 // syncFiles brings base up to date with files: it writes the changed ones and
@@ -369,8 +369,12 @@ func syncFiles(base string, files map[string]string, check bool) (Changes, error
 	slices.Sort(paths)
 
 	var changes Changes
-	for _, p := range paths {
+	for i, p := range paths {
 		name := filepath.Join(base, filepath.FromSlash(p))
+		if sameAsLater(base, paths[i+1:], p) {
+			// On a case-insensitive disk, a later path is this file and wins.
+			continue
+		}
 		existing, err := os.ReadFile(name)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -378,7 +382,7 @@ func syncFiles(base string, files map[string]string, check bool) (Changes, error
 			return Changes{}, err
 		case string(existing) == files[clean[p]]:
 			continue
-		case p != "index.ts" && !bytes.HasPrefix(existing, []byte(header)):
+		case !ours(p, existing):
 			return Changes{}, &ForeignFileError{Path: name}
 		}
 		changes.Written = append(changes.Written, p)
@@ -403,19 +407,54 @@ func syncFiles(base string, files map[string]string, check bool) (Changes, error
 	if check {
 		return changes, nil
 	}
-	if err := writeAll(base, changes.Written, func(p string) string { return files[clean[p]] }); err != nil {
-		return Changes{}, err
-	}
+	// Stale files go first, as in Laravel Rust's Wayfinder: on a
+	// case-insensitive disk, a stale file may be the one a route renamed only
+	// by case writes.
 	for _, p := range changes.Removed {
 		if err := root.Remove(p); err != nil {
 			return Changes{}, err
 		}
 	}
-	if _, err := pruneEmpty(root, "."); err != nil {
-		return Changes{}, fmt.Errorf("pruning %s: %w", base, err)
+	if err := writeAll(base, changes.Written, func(p string) string { return files[clean[p]] }); err != nil {
+		return Changes{}, err
 	}
+	removeEmptyParents(root, changes.Removed)
 
 	return changes, nil
+}
+
+// ours reports whether Wayfinder wrote the existing file at p: it starts
+// with the header, or, for the helper, with the helper's first line.
+func ours(p string, existing []byte) bool {
+	if p == "index.ts" {
+		first, _, _ := strings.Cut(Helper, "\n")
+
+		return bytes.HasPrefix(existing, []byte(first+"\n"))
+	}
+
+	return bytes.HasPrefix(existing, []byte(header))
+}
+
+// sameAsLater reports whether a later path that differs from p only by
+// case names the same file, as it does on a case-insensitive disk.
+func sameAsLater(base string, later []string, p string) bool {
+	var info fs.FileInfo
+	for _, q := range later {
+		if !strings.EqualFold(q, p) {
+			continue
+		}
+		if info == nil {
+			var err error
+			if info, err = os.Stat(filepath.Join(base, filepath.FromSlash(p))); err != nil {
+				return false
+			}
+		}
+		if other, err := os.Stat(filepath.Join(base, filepath.FromSlash(q))); err == nil && os.SameFile(info, other) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // writeAll writes paths under base. Files are independent, so they are
@@ -463,14 +502,38 @@ func shareAFile(paths []string) bool {
 	return false
 }
 
-func writeFile(name string, content []byte) error {
+// writeFile replaces name with content through a temporary file, so a run
+// at the same time, or a crash, never sees it half written.
+func writeFile(name string, content []byte) (err error) {
+	dir := filepath.Dir(name)
 	// #nosec G301 -- the frontend build and editors read the generated sources.
-	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	// A dotfile, which a run's prune skips.
+	tmp, err := os.CreateTemp(dir, ".wayfinder-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = os.Remove(tmp.Name())
+		}
+	}()
+	if _, err := tmp.Write(content); err != nil {
+		_ = tmp.Close()
+
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	// #nosec G302 -- the frontend build and editors read the generated sources.
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
 		return err
 	}
 
-	// #nosec G306 -- the frontend build and editors read the generated sources.
-	return os.WriteFile(name, content, 0o644)
+	return os.Rename(tmp.Name(), name)
 }
 
 // stale returns the files in root that Wayfinder wrote, as their header
@@ -512,38 +575,17 @@ func stale(root *os.Root, generated map[string]string) ([]string, error) {
 	return out, err
 }
 
-// pruneEmpty deletes dir's empty subdirectories and reports whether dir then
-// holds nothing but dotfiles. The caller deletes dir itself.
-func pruneEmpty(root *os.Root, dir string) (bool, error) {
-	entries, err := fs.ReadDir(root.FS(), dir)
-	if err != nil {
-		return false, err
-	}
-
-	visible := false
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".") {
-			continue
-		}
-		if !entry.IsDir() {
-			visible = true
-			continue
-		}
-		sub := path.Join(dir, entry.Name())
-		empty, err := pruneEmpty(root, sub)
-		if err != nil {
-			return false, err
-		}
-		if !empty {
-			visible = true
-			continue
-		}
-		if err := root.RemoveAll(sub); err != nil {
-			return false, err
+// removeEmptyParents removes the directories above each removed file that
+// the removal left empty, and no other directory.
+func removeEmptyParents(root *os.Root, removed []string) {
+	for _, p := range removed {
+		for dir := path.Dir(p); dir != "."; dir = path.Dir(dir) {
+			// Remove fails on a directory that still holds anything.
+			if root.Remove(dir) != nil {
+				break
+			}
 		}
 	}
-
-	return !visible, nil
 }
 
 // joinPaths joins paths as Laravel's join_paths does, skipping empty ones.

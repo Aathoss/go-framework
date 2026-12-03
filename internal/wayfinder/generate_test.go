@@ -271,6 +271,82 @@ func TestGenerateChecksAndPrunesOnlyItsOwnFiles(t *testing.T) {
 	}
 }
 
+func TestGenerateKeepsWhatItDidntWrite(t *testing.T) {
+	base := t.TempDir()
+	for _, dir := range []string{"storage/logs", "empty"} {
+		if err := os.MkdirAll(filepath.Join(base, dir), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(base, "storage/logs/.gitignore"), []byte("*"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	routes := []Route{{Controller: `\Closure`, Method: "__invoke", Name: "home", URI: "/", Verbs: []Verb{NewVerb("get")}}}
+	if _, err := Generate(routes, Options{Base: base}); err != nil {
+		t.Fatal(err)
+	}
+	for _, kept := range []string{"storage/logs/.gitignore", "empty"} {
+		if _, err := os.Stat(filepath.Join(base, kept)); err != nil {
+			t.Errorf("%s was removed: %v", kept, err)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(base, "index.ts"), []byte("export const mine = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var foreign *ForeignFileError
+	if _, err := Generate(routes, Options{Base: base}); !errors.As(err, &foreign) {
+		t.Errorf("a root index.ts that isn't the helper was replaced: %v", err)
+	}
+}
+
+func TestGenerateRenamesARouteOnlyByCase(t *testing.T) {
+	// A symlink makes routes/posts the same directory as routes/Posts, as a
+	// case-insensitive disk does.
+	base := t.TempDir()
+	route := func(name string) []Route {
+		return []Route{{Controller: `\Closure`, Method: "__invoke", Name: name, URI: "/posts", Verbs: []Verb{NewVerb("get")}}}
+	}
+	if _, err := Generate(route("Posts.index"), Options{Base: base}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("Posts", filepath.Join(base, "routes", "posts")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Generate(route("posts.index"), Options{Base: base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "routes", "posts", "index.ts")); err != nil {
+		t.Errorf("the renamed route's file was removed after it was written: %v", err)
+	}
+}
+
+func TestGenerateRunsAtTheSameTime(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "next", "routes.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var routes []Route
+	if err := json.Unmarshal(data, &routes); err != nil {
+		t.Fatal(err)
+	}
+	base := t.TempDir()
+	for range 20 {
+		errs := make(chan error, 2)
+		for range 2 {
+			go func() {
+				_, err := Generate(routes, Options{Base: base})
+				errs <- err
+			}()
+		}
+		for range 2 {
+			if err := <-errs; err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
 // BenchmarkGenerate generates PHP Wayfinder's workbench routes, with forms,
 // into a fresh directory each time.
 func BenchmarkGenerate(b *testing.B) {
