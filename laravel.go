@@ -391,6 +391,7 @@ type App struct {
 
 	db           *db.DB
 	connections  map[string]*db.DB
+	migrating    map[string]*db.DB
 	events       *event.Dispatcher
 	redis        *redis.Connections
 	cache        *cache.Cache
@@ -460,6 +461,7 @@ func New(options Options) (*App, error) {
 		}
 	}
 	connections, connectionsErr := openConnections(cfg, logger, options.Drivers, options.QueryListener)
+	migrating, migratingErr := openMigrating(cfg, logger, options.Drivers, options.QueryListener)
 
 	cacheConn, cacheConnErr := storeConnection(conn, connections, "DB_CACHE_CONNECTION", cfg.Cache.Connection)
 	cacheLockConn, cacheLockConnErr := storeConnection(cacheConn, connections, "DB_CACHE_LOCK_CONNECTION", cfg.Cache.LockConnection)
@@ -499,6 +501,9 @@ func New(options Options) (*App, error) {
 	conn = conn.WithEncrypter(encrypter).WithMorphs(options.Morphs...)
 	for name, other := range connections {
 		connections[name] = other.WithEncrypter(encrypter).WithMorphs(options.Morphs...)
+	}
+	for name, other := range migrating {
+		migrating[name] = other.WithEncrypter(encrypter).WithMorphs(options.Morphs...)
 	}
 	proxies, proxiesErr := web.ParseProxies(m.Proxies...)
 
@@ -553,6 +558,7 @@ func New(options Options) (*App, error) {
 		loggerErr,
 		dbErr,
 		connectionsErr,
+		migratingErr,
 		cacheConnErr,
 		cacheLockConnErr,
 		cacheErr,
@@ -612,6 +618,7 @@ func New(options Options) (*App, error) {
 
 		db:           conn,
 		connections:  connections,
+		migrating:    migrating,
 		events:       events,
 		redis:        redisConnections,
 		cache:        appCache,
@@ -722,6 +729,9 @@ func (a *App) Context(ctx context.Context) context.Context {
 func (a *App) Close() error {
 	errs := []error{a.shutDownTracing(), a.db.Close(), a.queue.Close(), a.redis.Close()}
 	for _, conn := range a.connections {
+		errs = append(errs, conn.Close())
+	}
+	for _, conn := range a.migrating {
 		errs = append(errs, conn.Close())
 	}
 	if a.logs != nil {
@@ -868,6 +878,29 @@ func openConnections(cfg *config.Config, logger *slog.Logger, drivers []db.Drive
 	}
 
 	return connections, errors.Join(errs...)
+}
+
+// openMigrating opens a pool on MigrateURL for the default database, under
+// "", and for each named connection that sets one.
+func openMigrating(cfg *config.Config, logger *slog.Logger, drivers []db.Driver, listener db.Listener) (map[string]*db.DB, error) {
+	connections := map[string]config.Connection{"": cfg.Database.Connection}
+	maps.Copy(connections, cfg.Database.Connections)
+	migrating := map[string]*db.DB{}
+	var errs []error
+	for name, connection := range connections {
+		if connection.MigrateURL == "" {
+			continue
+		}
+		connection.URL, connection.WriteURL, connection.ReadHosts, connection.Sticky = connection.MigrateURL, "", nil, false
+		conn, err := openDatabase(cfg, cmp.Or(name, cfg.Database.Default, "default"), connection, logger, drivers, listener)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("the migrate URL of %s: %w", cmp.Or(name, "the default database"), err))
+			continue
+		}
+		migrating[name] = conn
+	}
+
+	return migrating, errors.Join(errs...)
 }
 
 // Migrations returns all database migrations for options, combining package
